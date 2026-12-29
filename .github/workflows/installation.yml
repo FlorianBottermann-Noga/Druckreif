@@ -1,0 +1,82 @@
+name: Installation von außen
+
+# Fuehrt die beiden Befehle aus dem README auf frischen Rechnern aus, so wie es
+# jemand Fremdes taete: ohne Anmeldung, ohne Quelltext, von den oeffentlichen
+# Adressen. Danach muss der freigegebene Stand laufen und auf GitHub nach neuen
+# Fassungen sehen koennen.
+on:
+  workflow_run:          # nach jeder Freigabe aus main
+    workflows: [Druckreif]
+    types: [completed]
+    branches: [main]
+  push:
+    branches: ['claude/**']
+    paths: ['.github/workflows/installation.yml']
+  workflow_dispatch:
+
+permissions: {}
+
+env:
+  README: https://raw.githubusercontent.com/${{ github.repository }}/main/README.md
+  FREIGABE: https://github.com/${{ github.repository }}/releases/download/entwicklung
+
+jobs:
+  windows:
+    name: Windows – ${{ matrix.schale }}
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ${{ matrix.rechner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { rechner: windows-2022, schale: powershell }   # Windows PowerShell 5.1, bei jedem Windows dabei
+          - { rechner: windows-2025, schale: pwsh }         # PowerShell 7
+    steps:
+      - name: Befehl aus dem README ausführen
+        shell: pwsh
+        run: |
+          $readme = (Invoke-WebRequest -UseBasicParsing $env:README).Content
+          $befehl = [regex]::Match($readme, '(?s)```powershell\s+(.+?)\s+```').Groups[1].Value
+          if (-not $befehl) { throw 'Kein Befehl im README gefunden' }
+          "Befehl: $befehl"
+          ${{ matrix.schale }} -NoProfile -Command "$befehl; exit `$LASTEXITCODE"
+          if ($LASTEXITCODE -ne 0) { throw "Der Befehl endete mit $LASTEXITCODE" }
+      - name: Läuft der freigegebene Stand?
+        shell: pwsh
+        run: |
+          $soll = Invoke-RestMethod "$env:FREIGABE/stand.json"
+          foreach ($i in 1..60) { try { $ist = Invoke-RestMethod http://localhost:8091/gesund; break } catch { Start-Sleep 1 } }
+          "freigegeben: $($soll.stand) (Bau $($soll.nummer))"; "installiert: $($ist.stand)"
+          if ($ist.stand -ne $soll.stand) { throw 'Es läuft nicht der freigegebene Stand' }
+          if (-not (Test-Path ([IO.Path]::Combine([Environment]::GetFolderPath('Desktop'), 'Druckreif.lnk')))) { throw 'Das Symbol auf dem Desktop fehlt' }
+          $p = Invoke-RestMethod -Method Post -Headers @{ 'X-Druckreif' = '1' } http://localhost:8091/api/programm/pruefen
+          "Aktualisierung: nachgesehen=$($p.nachgesehen) fehler='$($p.fehler)' neuer Stand='$($p.neuer_stand)'"
+          if (-not $p.nachgesehen -or $p.fehler) { throw 'Die Suche nach neuen Fassungen klappt nicht' }
+
+  linux:
+    name: Linux – ${{ matrix.rechner }}
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ${{ matrix.rechner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        rechner: [ubuntu-24.04]
+    env:
+      DISPLAY: ':0'   # Ohne Bildschirm installiert Druckreif nur und startet nicht
+    steps:
+      - name: Befehl aus dem README ausführen
+        run: |
+          befehl=$(curl -fsSL "$README" | sed -n '/^```sh$/,/^```$/{/^```/d;p}' | head -1)
+          test -n "$befehl"
+          echo "Befehl: $befehl"
+          sh -c "$befehl"
+      - name: Läuft der freigegebene Stand?
+        run: |
+          soll=$(curl -fsSL "$FREIGABE/stand.json"); echo "$soll"
+          for i in $(seq 1 60); do ist=$(curl -fsS http://localhost:8091/gesund) && break; sleep 1; done; echo "$ist"
+          test "$(echo "$ist" | jq -r .stand)" = "$(echo "$soll" | jq -r .stand)"
+          p=$(curl -fsS -X POST -H 'X-Druckreif: 1' http://localhost:8091/api/programm/pruefen)
+          echo "$p" | jq '{nachgesehen, fehler, neuer_stand}'
+          echo "$p" | jq -e '.nachgesehen and .fehler == ""'
