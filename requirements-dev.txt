@@ -1,0 +1,5 @@
+-r requirements.txt
+pytest==8.4.2
+pypdf==6.1.1
+# Referenzsatz-Vergleich (Seiten rastern)
+pypdfium2==4.30.0

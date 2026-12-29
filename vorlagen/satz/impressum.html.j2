@@ -1,0 +1,41 @@
+{#- Impressum: dieselben Bausteine fuer Druck, Bildschirm, E-Book und Webseite.
+    Die Saetze kommen aus rechte.py; hier steht nur die Anordnung. -#}
+{% set seitenverweis = modus in ('druck', 'bildschirm', 'vorschau') %}
+{% macro orte(gruppe) -%}
+  {%- if seitenverweis -%}
+    S.&#8239;{% for o in gruppe.orte %}<a class="seite" href="#{{ o.anker }}"></a>{{ ', ' if not loop.last }}{% endfor %}
+  {%- else -%}
+    {% for o in gruppe.orte_einmal %}<a href="#{{ o.anker }}">{{ o.ort }}</a>{{ ', ' if not loop.last }}{% endfor %}
+  {%- endif -%}
+{%- endmacro %}
+<div class="impressum-text">
+  {% if imp.fiktion %}<p class="imp-fiktion">{{ imp.fiktion }}</p>{% endif %}
+  {% if imp.dnb %}
+  <p class="imp-block"><span class="imp-titel">{{ imp.dnb_ueberschrift }}</span><br>{{ imp.dnb_text }}</p>
+  {% endif %}
+  <p class="imp-block">
+    {% if imp.ausgabe %}{{ imp.ausgabe | join(' · ') }}<br>{% endif %}
+    {% for z in imp.vermerk %}{{ z }}{{ '<br>' | safe if not loop.last }}{% endfor %}
+    {% if imp.tdm %}<br>{{ imp.tdm }}{% endif %}
+  </p>
+  {% if imp.ki %}
+  <p class="imp-block imp-ki"><span class="imp-titel">Zur Entstehung</span><br>{{ imp.ki }}</p>
+  {% endif %}
+  {% if imp.bildnachweis %}
+  {% if nachweis_am_ende %}
+  <p class="imp-block"><span class="imp-titel">Bildnachweis</span><br>{% if seitenverweis %}Seite <a class="seite" href="#bildnachweis"></a>{% else %}<a href="#bildnachweis">am Ende des Buches</a>{% endif %}</p>
+  {% else %}
+  <p class="imp-block imp-bilder"><span class="imp-titel">Bildnachweis</span>
+    {% for g in imp.bildnachweis %}<br>{{ g.text }}: {{ orte(g) }}{% endfor %}
+  </p>
+  {% endif %}
+  {% endif %}
+  {% if impressum %}<div class="imp-frei">{{ impressum | safe }}</div>{% endif %}
+  <p class="imp-block">
+    {% for z in imp.mitwirkende %}{{ z }}<br>{% endfor %}
+    {% if modus != 'epub' and modus != 'web' %}Gesetzt aus der {{ hauptschrift }}{% if ist_chronologie or satz.stil == 'modern' %} und der {{ auszeichnungsschrift }}{% endif %}.<br>{% endif %}
+    {% if imp.druck and modus not in ('epub', 'web') %}{{ imp.druck }}<br>{% endif %}
+    {% for z in imp.verlag %}{{ z }}{{ '<br>' | safe if not loop.last }}{% endfor %}
+  </p>
+  {% if imp.isbn %}<p class="imp-block">{{ imp.isbn | join('<br>' | safe) }}</p>{% endif %}
+</div>

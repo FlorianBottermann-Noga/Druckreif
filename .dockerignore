@@ -1,0 +1,7 @@
+daten
+tests
+windows
+**/__pycache__
+*.pyc
+build
+dist

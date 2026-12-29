@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="{{ werk.angaben.sprache or 'de' }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ titel_roh }}{% if werk.autor %} – {{ werk.autor }}{% endif %}</title>
+<meta name="author" content="{{ werk.autor }}">
+{% if werk.untertitel %}<meta name="description" content="{{ werk.untertitel }}">{% endif %}
+<meta property="og:title" content="{{ titel_roh }}">
+{% if imp.tdm %}<meta name="tdm-reservation" content="1">{% endif %}
+{% if werk.ki.text %}<meta name="ki-kennzeichnung" content="{{ ki_text_name }}">{% endif %}
+<style>
+{% for s in schriften if s.familie == hauptschrift %}
+@font-face { font-family: "{{ s.familie }}"; src: url("{{ s.daten_uri }}") format("truetype"); font-weight: {{ s.gewicht }}; font-style: {{ s.stil }}; font-display: swap; }
+{% endfor %}
+:root { --akzent: {{ satz.akzentfarbe }}; --tinte: #23201c; --leise: #6b635a; --papier: #fbf8f2; --linie: #ddd4c5; }
+@media (prefers-color-scheme: dark) { :root { --tinte: #e9e3d8; --leise: #a59c90; --papier: #1b1916; --linie: #3a352e; --akzent: {{ satz.akzentfarbe | lesbar("#1b1916") }}; } }
+* { box-sizing: border-box; }
+html { background: var(--papier); color: var(--tinte); font: 400 clamp(17px, 1.05vw + 12px, 20px)/1.62 "{{ hauptschrift }}", Georgia, serif;
+  font-kerning: normal; -webkit-text-size-adjust: 100%; }
+body { margin: 0; }
+main { max-width: 36em; margin: 0 auto; padding: 0 1.25em 6em; }
+header.titel { text-align: center; padding: 18vh 0 10vh; }
+.ht-autor { letter-spacing: .14em; text-transform: uppercase; font-size: .8em; color: var(--leise); margin: 0 0 2em; }
+h1 { font-weight: 400; font-size: clamp(2rem, 6vw, 3.2rem); line-height: 1.1; margin: 0 0 .4em; }
+.ht-untertitel { font-style: italic; margin: 0; }
+.ht-gattung { margin: 1.4em 0 0; font-size: .78em; letter-spacing: .22em; text-transform: uppercase; }
+.ht-gattung::before { content: ""; display: block; width: 2.4em; margin: 0 auto .9em; border-top: 2px solid var(--akzent); }
+.ht-spanne { color: var(--akzent); letter-spacing: .1em; margin-top: 1em; }
+.ht-bild img { max-width: 100%; margin-top: 3em; border-radius: 2px; }
+nav.inhalt { border-top: 1px solid var(--linie); border-bottom: 1px solid var(--linie); padding: 1.5em 0; margin: 0 0 4em; }
+nav.inhalt h2 { font-size: .8em; letter-spacing: .16em; text-transform: uppercase; font-weight: 400; color: var(--leise); margin: 0 0 1em; text-align: center; }
+nav.inhalt ol { list-style: none; padding: 0; margin: 0; }
+nav.inhalt li { margin: .3em 0; }
+nav.inhalt a { color: inherit; text-decoration: none; border-bottom: 1px solid transparent; }
+nav.inhalt a:hover { border-bottom-color: var(--akzent); }
+.toc-datum, .toc-gruppe { color: var(--akzent); font-size: .85em; }
+.toc-datum { display: inline-block; min-width: 6.5em; }
+.toc-gruppe { margin-top: 1em !important; letter-spacing: .1em; text-transform: uppercase; }
+section.kapitel { margin: 0 0 5em; }
+.kapitel-kopf { text-align: center; margin: 0 0 2.5em; }
+.kapitel-kicker { color: var(--akzent); font-size: .75em; letter-spacing: .16em; text-transform: uppercase; margin: 0 0 .6em; }
+.kapitel-nummer { color: var(--akzent); margin: 0 0 .3em; }
+h2.kapitel-titel, .gruppe-titel { font-weight: 400; font-size: 1.7em; line-height: 1.2; margin: 0; }
+.kapitel-untertitel { font-style: italic; margin: .4em 0 0; }
+.gruppe { text-align: center; margin: 4em 0 4em; }
+.gruppe-nummer { color: var(--akzent); letter-spacing: .1em; margin: 0; }
+.text p { margin: 0; text-indent: 1.2em; hyphens: manual; }
+.text p.erster, .text p.erster-eintrag, blockquote p { text-indent: 0; }
+.szenenwechsel { text-align: center; text-indent: 0 !important; color: var(--akzent); margin: 1em 0 !important; }
+.zwischentitel { font-size: 1em; font-weight: 600; margin: 1.6em 0 .2em; }
+.typ-tagebuch h4.zwischentitel { font-style: italic; font-weight: 400; }
+blockquote { margin: 1em 1.5em; font-size: .95em; }
+.initial { float: left; font-size: 3.4em; line-height: .85; margin: .06em .08em 0 0; color: var(--akzent); }
+.kapitaelchen { letter-spacing: .08em; text-transform: uppercase; font-size: .8em; }
+figure { margin: 2em 0; text-align: center; }
+figure img { max-width: 100%; height: auto; border-radius: 2px; }
+/* Bild neben dem Text: auf breiten Bildschirmen wie im Buch rechts neben dem Text, auf schmalen darueber. */
+@media (min-width: 40em) {
+  figure.lage-seite { float: right; width: 40%; margin: .35em 0 1em 1.5em; }
+  .kapitel::after, .eintrag-koerper::after { content: ""; display: block; clear: both; }
+}
+figcaption { font-size: .85em; font-style: italic; color: var(--leise); margin-top: .5em; }
+.zeitachse { display: none; }
+.zeitleiste .eintrag { display: grid; grid-template-columns: 7em minmax(0, 1fr); gap: 0 1.2em; }
+.eintrag-datum { color: var(--akzent); font-size: .85em; text-align: right; padding-top: .2em; }
+.eintrag-koerper { border-left: 1px solid var(--akzent); padding: 0 0 1.8em 1.2em; }
+.eintrag-titel { font-size: 1.1em; margin: 0; }
+.eintrag-kategorie { font-size: .75em; letter-spacing: .1em; text-transform: uppercase; color: var(--leise); margin: 0; }
+@media (max-width: 34em) { .zeitleiste .eintrag { grid-template-columns: minmax(0, 1fr); } .eintrag-datum { text-align: left; } }
+/* Ohne Linie: wie im Buch steht das Datum ueber dem Eintrag, abgesetzt durch eine feine Linie. */
+.zl-spalten .eintrag { grid-template-columns: minmax(0, 1fr); }
+.zl-spalten .eintrag-datum { text-align: left; border-top: 1px solid var(--akzent); padding-top: .4em; margin-top: 1.4em; }
+.zl-spalten .eintrag-koerper { border-left: none; padding-left: 0; }
+footer { color: var(--leise); font-size: .8em; line-height: 1.5; padding: 3em 1.25em 4em; border-top: 1px solid var(--linie); }
+footer .impressum-text { max-width: 36em; margin: 0 auto; }
+footer p { margin: 0 0 .9em; }
+footer a { color: inherit; }
+.imp-titel { font-variant: small-caps; letter-spacing: .05em; color: var(--tinte); }
+.imp-fiktion { font-style: italic; }
+.ki-marke { font-style: normal; font-size: .72em; letter-spacing: .08em; text-transform: uppercase; color: var(--leise); white-space: nowrap; }
+@media print { html { background: white; color: black; } .lesehilfe, .lesefortschritt { display: none !important; }
+  nav.inhalt { display: none !important; } .kapitel { break-before: page; } .kapitel-kopf, figure { break-inside: avoid; } a { color: inherit; text-decoration: none; } }
+{% if modus == 'web' %}
+/* ---- Lesemodus: nur der Text, Schriftgroesse und Farbe nach Wunsch ---- */
+/* Die Akzentfarbe je Grund so weit aufgehellt oder abgedunkelt, dass sie lesbar bleibt. */
+html[data-farbe="hell"] { --tinte: #23201c; --leise: #6b635a; --papier: #fbf8f2; --linie: #ddd4c5; --akzent: {{ satz.akzentfarbe | lesbar("#fbf8f2") }}; }
+html[data-farbe="sepia"] { --tinte: #3b3127; --leise: #6d5e4d; --papier: #f3e9d7; --linie: #dccdb3; --akzent: {{ satz.akzentfarbe | lesbar("#f3e9d7") }}; }
+html[data-farbe="dunkel"] { --tinte: #e9e3d8; --leise: #a59c90; --papier: #1b1916; --linie: #3a352e; --akzent: {{ satz.akzentfarbe | lesbar("#1b1916") }}; }
+html.lesemodus body { font-size: calc(var(--lm-grad, 1) * 1rem); }
+html.lesemodus header.titel { padding: 8vh 0 6vh; }
+html.lesemodus nav.inhalt { display: none; }
+html.lesemodus.inhalt-offen nav.inhalt { display: block; position: fixed; z-index: 20; top: 3.2rem; left: 50%; transform: translateX(-50%);
+  width: min(32em, calc(100vw - 2rem)); max-height: calc(100vh - 5rem); overflow: auto; margin: 0; padding: 1.2em 1.5em;
+  background: var(--papier); border: 1px solid var(--linie); border-radius: 10px; box-shadow: 0 12px 40px rgba(0,0,0,.18); font-size: 1rem; }
+.lesehilfe { position: fixed; z-index: 30; top: .6rem; right: .6rem; display: flex; gap: .25rem; padding: .25rem;
+  font: 500 13px/1 system-ui, -apple-system, "Segoe UI", sans-serif; background: color-mix(in srgb, var(--papier) 88%, transparent);
+  border: 1px solid var(--linie); border-radius: 999px; backdrop-filter: blur(6px); transition: opacity .25s, transform .25s; }
+.lesehilfe button { font: inherit; color: var(--tinte); background: none; border: 0; border-radius: 999px; padding: .5rem .8rem; cursor: pointer; min-width: 2.4rem; }
+.lesehilfe button:hover { background: var(--linie); }
+.lesehilfe button:focus-visible { outline: 2px solid var(--akzent); outline-offset: 1px; }
+.lesehilfe svg { display: block; margin: auto; }
+.lesehilfe .nur-lesemodus { display: none; }
+html.lesemodus .lesehilfe .nur-lesemodus { display: inline-block; }
+/* Ausserhalb des Lesemodus nur ein leiser Knopf, deutlich erst bei Beruehrung. */
+html:not(.lesemodus) .lesehilfe { opacity: .45; box-shadow: none; }
+html:not(.lesemodus) .lesehilfe:hover, html:not(.lesemodus) .lesehilfe:focus-within { opacity: 1; }
+@media (hover: none) { html:not(.lesemodus) .lesehilfe { opacity: .8; } }
+html.lesemodus.still .lesehilfe { opacity: 0; transform: translateY(-120%); pointer-events: none; }
+.lesefortschritt { position: fixed; z-index: 25; top: 0; left: 0; right: 0; height: 2px; display: none; }
+.lesefortschritt span { display: block; height: 100%; width: 0; background: var(--akzent); opacity: .7; }
+html.lesemodus .lesefortschritt { display: block; }
+@media (prefers-reduced-motion: reduce) { .lesehilfe { transition: none; } }
+{% endif %}
+</style>
+</head>
+<body class="typ-{{ typ }}">
+{% if modus == 'web' %}
+<div class="lesefortschritt" aria-hidden="true"><span></span></div>
+<div class="lesehilfe" role="toolbar" aria-label="Lesen">
+  <button type="button" class="nur-lesemodus" data-aktion="inhalt" aria-expanded="false" title="Inhaltsverzeichnis">Inhalt</button>
+  <button type="button" class="nur-lesemodus" data-aktion="kleiner" aria-label="Schrift kleiner" title="Schrift kleiner">A−</button>
+  <button type="button" class="nur-lesemodus" data-aktion="groesser" aria-label="Schrift größer" title="Schrift größer">A+</button>
+  <button type="button" class="nur-lesemodus" data-aktion="farbe" aria-label="Farbe wechseln" title="Hell · Sepia · Dunkel"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button>
+  <button type="button" data-aktion="lesemodus" aria-pressed="false" title="Lesemodus: nur der Text">Lesemodus</button>
+</div>
+{% endif %}
+<main>
+<header class="titel">
+  {% if werk.autor %}<p class="ht-autor">{{ autor }}</p>{% endif %}
+  <h1>{{ titel }}</h1>
+  {% if werk.untertitel %}<p class="ht-untertitel">{{ untertitel }}</p>{% endif %}
+  {% if spanne %}<p class="ht-spanne">{{ spanne }}</p>{% endif %}
+  {% if werk.gattung %}<p class="ht-gattung">{{ gattung }}</p>{% endif %}
+  {% if titelbild and titelbild.url %}<figure class="ht-bild" id="{{ titelbild.anker }}"><img src="{{ titelbild.url }}" alt="{{ titelbild.alt | striptags }}">{% if titelbild.marke %}<figcaption><span class="ki-marke">{{ titelbild.marke }}</span></figcaption>{% endif %}</figure>{% endif %}
+</header>
+
+{% if widmung %}<section class="kapitel widmung" style="text-align:center;font-style:italic">{{ widmung | safe }}</section>{% endif %}
+
+{% if (zeitleiste if ist_chronologie else teile)|length > 1 %}
+<nav class="inhalt"><h2>Inhalt</h2><ol>
+  {% if vorbemerkung %}<li><a href="#vorbemerkung">Vorbemerkung</a></li>{% endif %}
+  {% if ist_chronologie %}
+    {% for e in zeitleiste %}<li><a href="#{{ e.anker }}"><span class="toc-datum">{{ e.datum | safe }}</span> {{ e.titel | safe }}</a></li>{% endfor %}
+  {% else %}
+    {% for t in teile %}
+      {% if t.neue_gruppe %}<li class="toc-gruppe">{{ t.neue_gruppe.nummer }} · {{ t.neue_gruppe.titel | safe }}</li>{% endif %}
+      <li><a href="#{{ t.anker }}">{{ t.titel | safe if t.titel else 'Kapitel ' ~ loop.index }}</a></li>
+    {% endfor %}
+  {% endif %}
+  {% if nachwort %}<li><a href="#nachwort">Nachwort</a></li>{% endif %}
+</ol></nav>
+{% endif %}
+
+{% if vorbemerkung %}<section class="kapitel" id="vorbemerkung"><header class="kapitel-kopf"><h2 class="kapitel-titel">Vorbemerkung</h2></header><div class="text">{{ vorbemerkung | safe }}</div></section>{% endif %}
+
+{% if ist_chronologie and satz.zeitleiste_stil != 'kapitel' %}
+<section class="zeitleiste zl-{{ satz.zeitleiste_stil }}">
+  {% for e in zeitleiste %}
+  <article class="eintrag" id="{{ e.anker }}">
+    <div class="eintrag-datum">{{ e.datum | safe }}</div>
+    <div class="eintrag-koerper">
+      {% if e.kategorie %}<p class="eintrag-kategorie">{{ e.kategorie | safe }}</p>{% endif %}
+      {% if e.titel %}<h2 class="eintrag-titel">{{ e.titel | safe }}</h2>{% endif %}
+      {% if e.bild and e.bild.url and e.bild.lage in ('oben', 'seite') %}{% include "bild.html.j2" with context %}{% endif %}
+      <div class="text">{{ e.html | safe }}</div>
+      {% if e.bild and e.bild.url and e.bild.lage not in ('oben', 'seite') %}{% include "bild.html.j2" with context %}{% endif %}
+    </div>
+  </article>
+  {% endfor %}
+</section>
+{% elif ist_chronologie %}
+  {% for e in zeitleiste %}
+  <section class="kapitel" id="{{ e.anker }}">
+    <header class="kapitel-kopf">
+      <p class="kapitel-kicker">{{ e.kicker | safe }}</p>
+      {% if e.titel %}<h2 class="kapitel-titel">{{ e.titel | safe }}</h2>{% endif %}
+    </header>
+    {% if e.bild and e.bild.url and e.bild.lage in ('oben', 'seite') %}{% include "bild.html.j2" with context %}{% endif %}
+    <div class="text">{{ e.html | safe }}</div>
+    {% if e.bild and e.bild.url and e.bild.lage not in ('oben', 'seite') %}{% include "bild.html.j2" with context %}{% endif %}
+  </section>
+  {% endfor %}
+{% else %}
+  {% for t in teile %}
+  {% if t.neue_gruppe %}<section class="gruppe"><p class="gruppe-nummer">{{ t.neue_gruppe.nummer }}</p><h2 class="gruppe-titel">{{ t.neue_gruppe.titel | safe }}</h2></section>{% endif %}
+  <section class="kapitel" id="{{ t.anker }}">
+    {% if t.titel or t.untertitel or t.kicker %}
+    <header class="kapitel-kopf">
+      {% if t.kicker %}<p class="kapitel-kicker">{{ t.kicker | safe }}</p>{% endif %}
+      {% if t.titel %}<h2 class="kapitel-titel">{{ t.titel | safe }}</h2>{% endif %}
+      {% if t.untertitel and typ != 'tagebuch' %}<p class="kapitel-untertitel">{{ t.untertitel | safe }}</p>{% endif %}
+    </header>
+    {% endif %}
+    {% set e = t %}
+    {% if t.bild and t.bild.url and t.bild.lage in ('oben', 'seite') %}{% include "bild.html.j2" with context %}{% endif %}
+    <div class="text">{{ t.html | safe }}</div>
+    {% if t.bild and t.bild.url and t.bild.lage not in ('oben', 'seite') %}{% include "bild.html.j2" with context %}{% endif %}
+  </section>
+  {% endfor %}
+{% endif %}
+
+{% if nachwort %}<section class="kapitel" id="nachwort"><header class="kapitel-kopf"><h2 class="kapitel-titel">Nachwort</h2></header><div class="text">{{ nachwort | safe }}</div></section>{% endif %}
+</main>
+<footer id="impressum">
+  {% include "impressum.html.j2" %}
+</footer>
+{% if modus == 'web' %}
+<script>
+/* Lesemodus - ohne Netz, ohne Cookies; Einstellungen bleiben nur in diesem Browser. */
+(function () {
+  "use strict";
+  var wurzel = document.documentElement, leiste = document.querySelector(".lesehilfe");
+  var balken = document.querySelector(".lesefortschritt span"), inhalt = document.querySelector("nav.inhalt");
+  var FARBEN = ["", "hell", "sepia", "dunkel"], schluessel = "druckreif-lesemodus";
+  var z = { an: false, grad: 1, farbe: "" };
+  try { Object.assign(z, JSON.parse(localStorage.getItem(schluessel) || "{}")); } catch (e) { /* privat */ }
+  if (/(^|[#&])lesen\b/.test(location.hash.slice(1))) z.an = true;
+  function knopf(a) { return leiste.querySelector('[data-aktion="' + a + '"]'); }
+  function anwenden() {
+    wurzel.classList.toggle("lesemodus", z.an);
+    wurzel.style.setProperty("--lm-grad", String(z.grad));
+    if (z.an && z.farbe) wurzel.dataset.farbe = z.farbe; else delete wurzel.dataset.farbe;
+    knopf("lesemodus").setAttribute("aria-pressed", String(z.an));
+    knopf("lesemodus").textContent = z.an ? "Lesemodus aus" : "Lesemodus";
+    knopf("farbe").title = "Farbe: " + ({ "": "wie das System", hell: "hell", sepia: "Sepia", dunkel: "dunkel" })[z.farbe];
+    if (!inhalt) knopf("inhalt").hidden = true;
+    if (!z.an) inhaltZeigen(false);
+    try { localStorage.setItem(schluessel, JSON.stringify(z)); } catch (e) { /* privat */ }
+    fortschritt();
+  }
+  function inhaltZeigen(offen) {
+    wurzel.classList.toggle("inhalt-offen", offen);
+    knopf("inhalt").setAttribute("aria-expanded", String(offen));
+  }
+  function fortschritt() {
+    var max = document.documentElement.scrollHeight - innerHeight;
+    balken.style.width = (max > 0 ? Math.min(100, scrollY / max * 100) : 0) + "%";
+  }
+  leiste.addEventListener("click", function (ereignis) {
+    var b = ereignis.target.closest("button"); if (!b) return;
+    var a = b.dataset.aktion;
+    if (a === "lesemodus") z.an = !z.an;
+    if (a === "kleiner") z.grad = Math.max(0.8, Math.round((z.grad - 0.1) * 10) / 10);
+    if (a === "groesser") z.grad = Math.min(1.6, Math.round((z.grad + 0.1) * 10) / 10);
+    if (a === "farbe") z.farbe = FARBEN[(FARBEN.indexOf(z.farbe) + 1) % FARBEN.length];
+    if (a === "inhalt") { inhaltZeigen(!wurzel.classList.contains("inhalt-offen")); return; }
+    anwenden();
+  });
+  if (inhalt) inhalt.addEventListener("click", function (ereignis) { if (ereignis.target.closest("a")) inhaltZeigen(false); });
+  document.addEventListener("keydown", function (ereignis) { if (ereignis.key === "Escape") inhaltZeigen(false); });
+  /* Beim Weiterlesen tritt die Leiste zurueck, beim Zurueckscrollen oder Zeigen kommt sie wieder. */
+  var zuletzt = scrollY;
+  addEventListener("scroll", function () {
+    var y = scrollY;
+    if (Math.abs(y - zuletzt) > 8) {
+      wurzel.classList.toggle("still", y > zuletzt && y > 200 && !wurzel.classList.contains("inhalt-offen"));
+      zuletzt = y;
+    }
+    fortschritt();
+  }, { passive: true });
+  addEventListener("mousemove", function (ereignis) { if (ereignis.clientY < 80) wurzel.classList.remove("still"); }, { passive: true });
+  leiste.addEventListener("focusin", function () { wurzel.classList.remove("still"); });
+  addEventListener("resize", fortschritt, { passive: true });
+  anwenden();
+})();
+</script>
+{% endif %}
+</body>
+</html>

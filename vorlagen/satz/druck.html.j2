@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="{{ werk.angaben.sprache or 'de' }}">
+<head>
+<meta charset="utf-8">
+<title>{{ titel_roh }}</title>
+<meta name="author" content="{{ werk.autor }}">
+<meta name="generator" content="Druckreif">
+{% if werk.untertitel %}<meta name="description" content="{{ werk.untertitel }}">{% endif %}
+<style>
+{{ farbprofil }}
+{% for s in schriften %}
+@font-face { font-family: "{{ s.familie }}"; src: url("{{ s.url }}"); font-weight: {{ s.gewicht }}; font-style: {{ s.stil }}; }
+{% endfor %}
+{% include "satz.css.j2" %}
+</style>
+</head>
+<body class="stil-{{ satz.stil }} modus-{{ modus }} typ-{{ typ }}">
+
+{# ---------------------------------------------------------------- Titelei #}
+{% if satz.titelei %}
+<section class="titelei schmutztitel">
+  <p class="schmutztitel-titel">{{ titel }}</p>
+</section>
+<section class="titelei vakat"></section>
+<section class="titelei haupttitel">
+  {% if werk.autor %}<p class="ht-autor">{{ autor }}</p>{% endif %}
+  <h1 class="ht-titel" id="titel">{{ titel }}</h1>
+  {% if werk.untertitel %}<p class="ht-untertitel">{{ untertitel }}</p>{% endif %}
+  {% if spanne %}<p class="ht-spanne">{{ spanne }}</p>{% endif %}
+  {% if werk.gattung %}<p class="ht-gattung">{{ gattung }}</p>{% endif %}
+  {% if titelbild and titelbild.url %}
+  <figure class="ht-bild" id="{{ titelbild.anker }}"><img src="{{ titelbild.url }}" alt="{{ titelbild.alt | striptags }}">{% if titelbild.marke %}<figcaption><span class="ki-marke">{{ titelbild.marke }}</span></figcaption>{% endif %}</figure>
+  {% elif titelbild %}
+  <figure class="ht-bild bildplatz"><span>{{ titelbild.beschreibung | safe }}</span></figure>
+  {% endif %}
+  {% if werk.verlag %}<p class="ht-verlag">{{ werk.verlag }}</p>{% endif %}
+</section>
+<section class="titelei impressum" style="padding-top: {{ impressum_abstand }}mm">
+  {% include "impressum.html.j2" %}
+</section>
+{% if widmung %}
+<section class="titelei widmung">{{ widmung | safe }}</section>
+{% endif %}
+{% else %}
+<header class="kopf-ohne-titelei">
+  {% if werk.autor %}<p class="ht-autor">{{ autor }}</p>{% endif %}
+  <h1 class="ht-titel" id="titel">{{ titel }}</h1>
+  {% if werk.untertitel %}<p class="ht-untertitel">{{ untertitel }}</p>{% endif %}
+  {% if werk.gattung %}<p class="ht-gattung">{{ gattung }}</p>{% endif %}
+</header>
+{% endif %}
+
+{# -------------------------------------------------------- Inhaltsverzeichnis #}
+{% set eintraege_toc = zeitleiste if ist_chronologie else teile %}
+{% if satz.inhaltsverzeichnis and satz.titelei and (mehrteilig or ist_chronologie) and eintraege_toc|length > 1 %}
+<nav class="inhalt">
+  <h2 class="inhalt-titel">Inhalt</h2>
+  <ol>
+    {% if vorbemerkung %}<li><a href="#vorbemerkung">Vorbemerkung</a></li>{% endif %}
+    {% if ist_chronologie %}
+      {% for e in zeitleiste %}
+      <li class="mit-datum {{ 'hervor' if e.hervorheben }}"><a href="#{{ e.anker }}"><span class="toc-datum"><span>{{ e.datum | safe }}</span></span>{{ e.titel | safe }}</a></li>
+      {% endfor %}
+    {% else %}
+      {% for t in teile %}
+      {% if t.neue_gruppe %}<li class="toc-gruppe"><span class="toc-nummer">{{ t.neue_gruppe.nummer }}</span> {{ t.neue_gruppe.titel | safe }}</li>{% endif %}
+      <li class="{{ 'toc-in-gruppe' if t.gruppe }}"><a href="#{{ t.anker }}">{{ t.titel | safe if t.titel else 'Kapitel ' ~ loop.index }}{% if typ == 'tagebuch' and t.untertitel %} <span class="toc-zusatz">{{ t.untertitel | safe }}</span>{% endif %}</a></li>
+      {% endfor %}
+    {% endif %}
+    {% if nachwort %}<li><a href="#nachwort">Nachwort</a></li>{% endif %}
+  </ol>
+</nav>
+{% endif %}
+
+{% if vorbemerkung %}
+<section class="kapitel nebentext" id="vorbemerkung"><div class="abschnitt"></div>
+  <h2 class="kapitel-titel">Vorbemerkung</h2>
+  <div class="text">{{ vorbemerkung | safe }}</div>
+</section>
+{% endif %}
+
+{# ------------------------------------------------------------------ Kern #}
+{% if ist_chronologie and satz.zeitleiste_stil == 'kapitel' %}
+{% for e in zeitleiste %}
+<section class="kapitel chronik-kapitel {{ 'hervor' if e.hervorheben }}" id="{{ e.anker }}" data-kennung="{{ e.kennung }}"><div class="abschnitt"></div>
+  <header class="kapitel-kopf">
+    {% if e.achse %}
+    <div class="zeitachse" aria-hidden="true">
+      {% for m in e.achse.marken %}
+      <span class="marke {{ 'aktuell' if m.aktuell }}" style="left: {{ m.lage }}%"></span>
+      {% if m.beschriftet %}<span class="marke-text {{ 'aktuell' if m.aktuell }} {{ 'rechts' if m.lage > 85 }} {{ 'links' if m.lage < 15 }}" style="left: {{ m.lage }}%">{{ m.text }}</span>{% endif %}
+      {% endfor %}
+    </div>
+    {% endif %}
+    {# Mit Zeitachse steht das Datum schon auf der Achse. #}
+    <p class="kapitel-kicker">{% if e.achse %}{{ (e.zusatz or e.datum) | safe }}{% else %}{{ e.kicker | safe }}{% endif %}</p>
+    {% if e.titel %}<h2 class="kapitel-titel">{{ e.titel | safe }}</h2>{% endif %}
+  </header>
+  {% set kopfbild = true %}
+  {% if e.bild and e.bild.lage in ('oben', 'seite') %}{% include "bild.html.j2" with context %}{% endif %}
+  <div class="text {{ 'mit-initial' if satz.initial }}">{{ e.html | safe }}</div>
+  {% if e.bild and e.bild.lage not in ('oben', 'seite') %}{% include "bild.html.j2" with context %}{% endif %}
+</section>
+{% endfor %}
+{% elif ist_chronologie %}
+<section class="zeitleiste zl-{{ satz.zeitleiste_stil }}"><div class="abschnitt"></div>
+  {% for e in zeitleiste %}
+  <article class="eintrag {{ 'hervor' if e.hervorheben }} {{ 'mit-bild' if e.bild }}" id="{{ e.anker }}">
+    <div class="eintrag-datum">{{ e.datum | safe }}</div>
+    <div class="eintrag-koerper">
+      {% if e.kategorie %}<p class="eintrag-kategorie">{{ e.kategorie | safe }}</p>{% endif %}
+      {% if e.titel %}<h2 class="eintrag-titel" data-kolumne="{{ e.titel_roh }}">{{ e.titel | safe }}</h2>{% endif %}
+      {% if e.bild and e.bild.lage in ('oben', 'seite') %}{% include "bild.html.j2" with context %}{% endif %}
+      <div class="text">{{ e.html | safe }}</div>
+      {% if e.bild and e.bild.lage == 'unten' %}{% include "bild.html.j2" with context %}{% endif %}
+    </div>
+  </article>
+  {# Ganzseitig ausserhalb des Eintrags: eigene Seite ohne Linie daneben #}
+  {% if e.bild and e.bild.lage == 'ganzseitig' %}{% include "bild.html.j2" with context %}{% endif %}
+  {% endfor %}
+</section>
+{% else %}
+{% for t in teile %}
+{% if t.neue_gruppe %}
+<section class="gruppe" id="{{ t.neue_gruppe.anker }}">
+  <p class="gruppe-nummer">{{ t.neue_gruppe.nummer }}</p>
+  <h2 class="gruppe-titel">{{ t.neue_gruppe.titel | safe }}</h2>
+</section>
+{% endif %}
+<section class="kapitel {{ 'erstes' if loop.first }}" id="{{ t.anker }}" data-kennung="{{ t.kennung }}"><div class="abschnitt"></div>
+  {% if t.titel or mehrteilig %}
+  <header class="kapitel-kopf">
+    {% if t.kicker %}<p class="kapitel-kicker">{{ t.kicker | safe }}</p>
+    {% elif mehrteilig and satz.stil == 'klassisch' and typ != 'band' %}<p class="kapitel-nummer">{{ loop.index }}</p>{% endif %}
+    {% if t.titel %}<h2 class="kapitel-titel">{{ t.titel | safe }}</h2>{% endif %}
+    {% if t.untertitel and typ != 'tagebuch' %}<p class="kapitel-untertitel">{{ t.untertitel | safe }}</p>{% endif %}
+  </header>
+  {% endif %}
+  {% set e = t %}
+  {% set kopfbild = t.titel or mehrteilig %}
+  {% if t.bild and t.bild.lage in ('oben', 'seite') %}{% include "bild.html.j2" with context %}{% endif %}
+  <div class="text {{ 'mit-initial' if satz.initial }}">{{ t.html | safe }}</div>
+  {% if t.bild and t.bild.lage not in ('oben', 'seite') %}{% include "bild.html.j2" with context %}{% endif %}
+</section>
+{% endfor %}
+{% endif %}
+
+{% if nachwort %}
+<section class="kapitel nebentext" id="nachwort"><div class="abschnitt"></div>
+  <h2 class="kapitel-titel">Nachwort</h2>
+  <div class="text">{{ nachwort | safe }}</div>
+</section>
+{% endif %}
+
+{% if imp.bildnachweis and nachweis_am_ende %}
+<section class="anhang" id="bildnachweis"><div class="abschnitt"></div>
+  <h2 class="anhang-titel">Bildnachweis</h2>
+  <ul class="nachweis">
+    {% for g in imp.bildnachweis %}
+    <li>{{ g.text }}: S.&#8239;{% for o in g.orte %}<a class="seite" href="#{{ o.anker }}"></a>{{ ', ' if not loop.last }}{% endfor %}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if not satz.titelei %}
+<section class="impressum-ende" style="padding-top: {{ impressum_abstand }}mm">
+  {% include "impressum.html.j2" %}
+</section>
+{% endif %}
+
+</body>
+</html>

@@ -1,0 +1,184 @@
+name: Sprachpaket
+
+# Das Sprachpaket fuer die Rechtschreib- und Grammatikpruefung ohne Internet:
+# LanguageTool (Deutsch, Englisch) aus Maven Central und eine schlanke
+# Java-Laufzeit (jlink). Druckreif laedt es auf Wunsch einmal unter
+# Einstellungen › Rechtschreibung und prueft die Pruefsumme.
+#
+#  1. bauen (Windows und Linux)  Bibliotheken holen, Laufzeit bauen, mit
+#                       Druckreifs eigenem Modul starten und einen deutschen
+#                       und einen englischen Text pruefen, packen.
+#  2. freigabe          nur wenn beide gruen sind: Druckreif-Sprachpaket.zip
+#                       (Windows), Druckreif-Sprachpaket-Linux.zip und
+#                       sprachpaket.json unter der Marke `sprachpaket`.
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths:
+      - 'sprachpaket/**'
+      - '.github/workflows/sprachpaket.yml'
+      - 'druckreif/sprache.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: druckreif-sprachpaket
+  cancel-in-progress: true
+
+env:
+  # Module, die LanguageTool und seine Bibliotheken brauchen (jdeps je Bibliothek).
+  MODULE: java.base,java.compiler,java.datatransfer,java.desktop,java.instrument,java.logging,java.management,java.naming,java.net.http,java.prefs,java.scripting,java.security.jgss,java.sql,java.xml,java.xml.crypto,jdk.attach,jdk.charsets,jdk.crypto.ec,jdk.httpserver,jdk.jdi,jdk.jfr,jdk.localedata,jdk.management,jdk.net,jdk.unsupported,jdk.zipfs
+
+jobs:
+  bauen:
+    name: ${{ matrix.system }} – Sprachpaket bauen und prüfen
+    runs-on: ${{ matrix.rechner }}
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        include:
+          - { system: Windows, rechner: windows-2022, datei: Druckreif-Sprachpaket.zip }
+          - { system: Linux, rechner: ubuntu-latest, datei: Druckreif-Sprachpaket-Linux.zip }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: sprachpaket/pom.xml
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      - name: LanguageTool aus Maven Central
+        shell: bash
+        run: |
+          mvn -q -B -f sprachpaket/pom.xml dependency:copy-dependencies \
+            -DoutputDirectory="$RUNNER_TEMP/paket/libs" -DincludeScope=runtime
+          ls "$RUNNER_TEMP/paket/libs" | sed -n '1,400p'
+          du -sh "$RUNNER_TEMP/paket/libs"
+
+      - name: Java-Laufzeit (jlink)
+        shell: bash
+        run: |
+          "$JAVA_HOME/bin/jlink" --add-modules "$MODULE" --include-locales=de,en \
+            --strip-debug --no-header-files --no-man-pages --compress=zip-6 \
+            --output "$RUNNER_TEMP/paket/laufzeit"
+          "$RUNNER_TEMP/paket/laufzeit/bin/java" -version
+          du -sh "$RUNNER_TEMP/paket/laufzeit"
+
+      - name: Beschreibung und Lizenzhinweis
+        shell: bash
+        run: |
+          lt=$(sed -n 's:.*<languagetool.version>\(.*\)</languagetool.version>.*:\1:p' sprachpaket/pom.xml)
+          java=$("$RUNNER_TEMP/paket/laufzeit/bin/java" -XshowSettings:properties -version 2>&1 | sed -n 's/.*java.runtime.version = //p')
+          printf '{"version": "%s-%s", "languagetool": "%s", "java": "%s"}\n' "$lt" "$GITHUB_RUN_NUMBER" "$lt" "$java" \
+            > "$RUNNER_TEMP/paket/paket.json"
+          cat "$RUNNER_TEMP/paket/paket.json"
+          cp sprachpaket/LIZENZEN.txt "$RUNNER_TEMP/paket/LIZENZEN.txt"
+          cp "$RUNNER_TEMP/paket/laufzeit/legal/java.base/LICENSE" "$RUNNER_TEMP/paket/LIZENZ-Java.txt" 2>/dev/null || true
+          echo "LT=$lt" >> "$GITHUB_ENV"
+
+      - name: Druckreif-Abhängigkeiten
+        run: pip install -q -r requirements-dev.txt
+
+      - name: Mit Druckreif starten und prüfen
+        env:
+          DRUCKREIF_SPRACHPAKET: ${{ runner.temp }}/paket
+          DRUCKREIF_DATEN: ${{ runner.temp }}/daten
+        run: |
+          python -m pytest -q -p no:cacheprovider tests/test_sprache.py
+          python -m pytest -q -p no:cacheprovider tests/test_sprache.py -k echtem -rs
+          python werkzeuge/sprachpaket_probe.py
+
+      - name: In einem frischen Linux starten und prüfen
+        if: matrix.system == 'Linux'
+        shell: bash
+        run: |
+          docker run --rm -v "$RUNNER_TEMP/paket:/p:ro" debian:12-slim bash -c '
+            /p/laufzeit/bin/java -Xmx640m -Djava.awt.headless=true -cp "/p/libs/*" org.languagetool.server.HTTPServer --port 8081 >/tmp/l 2>&1 &
+            for i in $(seq 60); do (exec 3<>/dev/tcp/127.0.0.1/8081) 2>/dev/null && break; sleep 1; done
+            exec 3<>/dev/tcp/127.0.0.1/8081
+            printf "GET /v2/check?language=de-DE&text=Das+ist+ein+Fehlr. HTTP/1.0\r\n\r\n" >&3
+            timeout 60 cat <&3 | grep -o "GERMAN_SPELLER_RULE" | head -1 | grep . || { cat /tmp/l; exit 1; }'
+
+      - name: Packen
+        shell: bash
+        env:
+          DATEI: ${{ matrix.datei }}
+          SYSTEM: ${{ matrix.system }}
+        run: |
+          mkdir -p ausgabe
+          python - "$RUNNER_TEMP/paket" ausgabe <<'PY'
+          import datetime, hashlib, json, os, sys, zipfile
+          from pathlib import Path
+          quelle, ziel = Path(sys.argv[1]), Path(sys.argv[2])
+          datei = ziel / os.environ["DATEI"]
+          with zipfile.ZipFile(datei, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as archiv:
+              for pfad in sorted(quelle.rglob("*")):
+                  if pfad.is_file():
+                      archiv.write(pfad, pfad.relative_to(quelle).as_posix())
+          daten = datei.read_bytes()
+          paket = json.loads((quelle / "paket.json").read_text())
+          json.dump({**paket, "sha256": hashlib.sha256(daten).hexdigest(), "groesse": len(daten),
+                     "stand": os.environ["GITHUB_SHA"],
+                     "datum": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")},
+                    open(ziel / f"{os.environ['SYSTEM']}.json", "w"), indent=1)
+          PY
+          cat ausgabe/*.json
+          ls -l ausgabe
+
+      - name: Paket ablegen
+        uses: actions/upload-artifact@v4
+        with:
+          name: sprachpaket-${{ matrix.system }}
+          path: ausgabe/
+          retention-days: 7
+
+  freigabe:
+    name: Freigabe sprachpaket
+    needs: bauen
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write   # nur dieser Schritt schreibt ins Repository
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sprachpaket-*
+          merge-multiple: true
+          path: ausgabe
+      - name: Freigabe aktualisieren
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # Oben stehen wie bisher die Angaben fuer Windows, darunter die fuer Linux.
+          python3 - <<'PY'
+          import json
+          lesen = lambda name: json.load(open(f"ausgabe/{name}.json"))
+          json.dump({**lesen("Windows"), "linux": lesen("Linux")}, open("ausgabe/sprachpaket.json", "w"), indent=1)
+          PY
+          cat ausgabe/sprachpaket.json
+          version=$(python3 -c 'import json; print(json.load(open("ausgabe/sprachpaket.json"))["version"])')
+          titel="Druckreif – Sprachpaket ${version}"
+          notiz="LanguageTool mit Deutsch und Englisch und Java-Laufzeit für die Rechtschreibprüfung ohne Internet. Druckreif lädt es unter Einstellungen › Rechtschreibung."
+          if gh release view sprachpaket >/dev/null 2>&1; then
+            # Erst die Pakete, dann die Beschreibung mit ihren Pruefsummen.
+            gh api -X PATCH "repos/${GH_REPO}/git/refs/tags/sprachpaket" -f sha="$GITHUB_SHA" -F force=true >/dev/null
+            gh release upload sprachpaket ausgabe/Druckreif-Sprachpaket.zip ausgabe/Druckreif-Sprachpaket-Linux.zip --clobber
+            gh release upload sprachpaket ausgabe/sprachpaket.json --clobber
+            gh release edit sprachpaket --prerelease --title "$titel" --notes "$notiz"
+          else
+            gh release create sprachpaket --prerelease --target "$GITHUB_SHA" --title "$titel" --notes "$notiz" \
+              ausgabe/Druckreif-Sprachpaket.zip ausgabe/Druckreif-Sprachpaket-Linux.zip ausgabe/sprachpaket.json
+          fi
+          { echo "### Freigabe \`sprachpaket\`"; echo; echo "Sprachpaket ${version} – in Druckreif unter Einstellungen › Rechtschreibung zu laden."; } >> "$GITHUB_STEP_SUMMARY"

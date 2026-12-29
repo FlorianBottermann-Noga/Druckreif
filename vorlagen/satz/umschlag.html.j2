@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+{# Der Umschlag: Rueckseite (U4), Ruecken, Vorderseite (U1) auf einem Bogen.
+   Alle Masse in mm, gemessen vom Endformat links oben; Beschnitt bzw.
+   Einschlag liegen aussen herum. Farben laufen ueber farbe() - im Druck
+   CMYK nach FOGRA39, mit Hilfslinien zur Ansicht unveraendert. #}
+{% set s = werk.satz %}
+{% set u1 = m.u1 %}{% set u4 = m.u4 %}
+{% set b = m.beschnitt %}
+{% set unten = (u1.b * 0.12) | round(1) %}
+<html lang="{{ werk.angaben.sprache or 'de' }}">
+<head>
+<meta charset="utf-8">
+<title>{{ titel_roh }} – Umschlag</title>
+<meta name="author" content="{{ werk.autor }}">
+<meta name="generator" content="Druckreif">
+<style>
+{% for f in schriften %}
+@font-face { font-family: "{{ f.familie }}"; src: url("{{ f.url }}"); font-weight: {{ f.gewicht }}; font-style: {{ f.stil }}; }
+{% endfor %}
+{{ farbprofil }}
+@page { size: {{ m.breite }}mm {{ m.hoehe }}mm; margin: 0; bleed: {{ b + (marken_platz if marken else 0) }}mm; }
+.grund { position: absolute; left: -{{ b }}mm; top: -{{ b }}mm; width: {{ m.breite + 2 * b }}mm; height: {{ m.hoehe + 2 * b }}mm;
+  background: {{ farbe(grund) }}; }
+html, body { margin: 0; padding: 0; }
+body { font-family: "{{ hauptschrift }}"; color: {{ farbe(tinte, 'text') }}; font-kerning: normal; hyphenate-character: "-";
+  font-variant-ligatures: common-ligatures; font-variant-numeric: oldstyle-nums proportional-nums; }
+p { margin: 0; }
+.f { position: absolute; top: 0; height: {{ m.hoehe }}mm; }
+
+/* ---------------------------------------------------------- Vorderseite */
+.u1-kopf { position: absolute; left: {{ u1.x + rand }}mm; width: {{ u1.b - 2 * rand }}mm; top: {{ oben }}mm;
+  text-align: {{ 'center' if s.stil == 'klassisch' else 'left' }}; }
+.gattung { font-family: "{{ auszeichnungsschrift }}"; font-weight: 600; font-size: {{ (8.5 * massstab) | round(2) }}pt;
+  letter-spacing: 0.18em; text-transform: uppercase; color: {{ farbe(akzent) }}; line-height: 1.3; }
+.linie { width: 10mm; border-top: {{ (1.1 * massstab) | round(2) }}pt solid {{ farbe(akzent) }};
+  margin: {{ (2.6 * massstab) | round(2) }}mm {{ 'auto' if s.stil == 'klassisch' else '0' }} {{ (4 * massstab) | round(2) }}mm; }
+.titel { font-weight: 600; font-size: {{ titel_pt }}pt; line-height: 1.12; letter-spacing: -0.005em; margin: 0;
+  hyphens: manual; overflow-wrap: normal; }
+.untertitel { font-style: italic; font-size: {{ (12.5 * massstab) | round(2) }}pt; line-height: 1.3;
+  margin-top: {{ (3 * massstab) | round(2) }}mm; color: {{ farbe(leise) }}; }
+.autor { position: absolute; left: {{ u1.x + rand }}mm; width: {{ u1.b - 2 * rand }}mm; bottom: {{ unten }}mm;
+  font-family: "{{ auszeichnungsschrift }}"; font-weight: 600; font-size: {{ (9.5 * massstab) | round(2) }}pt;
+  letter-spacing: 0.14em; text-transform: uppercase; line-height: 1.3;
+  text-align: {{ 'center' if s.stil == 'klassisch' else 'left' }}; }
+.u1-rahmen { position: absolute; left: {{ u1.x + rand }}mm; width: {{ u1.b - 2 * rand }}mm;
+  top: {{ (m.hoehe * 0.45) | round(1) }}mm; height: {{ (m.hoehe * 0.34) | round(1) }}mm; }
+.u1-rahmen img { display: block; width: 100%; height: 100%; object-fit: contain;
+  object-position: {{ 'center' if s.stil == 'klassisch' else 'left' }} center; }
+{% if stil == 'bild' %}
+{% set band = (m.hoehe * 0.38) | round(1) %}
+.u1-bild { position: absolute; left: {{ u1.x }}mm; width: {{ u1.b + b }}mm; top: {{ band }}mm; height: {{ m.hoehe - band + b }}mm; }
+.u1-bild img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.u1-kopf { top: {{ (oben * 0.75) | round(1) }}mm; }
+.u1-kopf .autor-oben { font-family: "{{ auszeichnungsschrift }}"; font-weight: 600; font-size: {{ (9 * massstab) | round(2) }}pt;
+  letter-spacing: 0.14em; text-transform: uppercase; line-height: 1.3; margin-bottom: {{ (5 * massstab) | round(2) }}mm; }
+.titel { font-size: {{ (titel_pt * 0.9) | round(2) }}pt; }
+{% endif %}
+
+/* -------------------------------------------------------------- Ruecken */
+{% if ruecken_pt %}
+{% set laenge = (m.hoehe - 2 * [m.hoehe * 0.07, 10] | max) | round(2) %}
+.ruecken-text { position: absolute; width: {{ laenge }}mm; height: {{ m.ruecken }}mm;
+  left: {{ (m.ruecken_x + m.ruecken / 2 - laenge / 2) | round(3) }}mm; top: {{ (m.hoehe / 2 - m.ruecken / 2) | round(3) }}mm;
+  transform: rotate({{ ruecken_dreh }}deg); transform-origin: 50% 50%;
+  display: flex; align-items: center; white-space: nowrap; overflow: hidden;
+  font-size: {{ ruecken_pt }}pt; line-height: 1; }
+.r-autor { font-family: "{{ auszeichnungsschrift }}"; font-weight: 600; font-size: 0.74em; letter-spacing: 0.14em;
+  text-transform: uppercase; margin-right: 1.1em; }
+.r-titel { font-weight: 600; }
+.r-verlag { margin-left: auto; font-family: "{{ auszeichnungsschrift }}"; font-size: 0.62em; letter-spacing: 0.12em;
+  text-transform: uppercase; color: {{ farbe(leise) }}; }
+{% endif %}
+
+/* ------------------------------------------------------------ Rueckseite */
+.u4-text { position: absolute; left: {{ u4.x + rand }}mm; width: {{ u4.b - 2 * rand }}mm; top: {{ oben }}mm;
+  height: {{ (text_unten - oben) | round(2) }}mm; overflow: hidden;
+  font-size: {{ ([9.5, [10.5 * massstab, 12] | min] | max) | round(2) }}pt; line-height: 1.45;
+  hyphens: auto; text-align: left; }
+.u4-text p + p { margin-top: 0.6em; }
+.u4-text p.anreisser { font-size: 1.12em; line-height: 1.38; font-style: italic; margin-bottom: 0.3em; }
+.vita { margin-top: 1.6em; font-size: 0.86em; line-height: 1.45; color: {{ farbe(leise) }}; }
+.vita .vita-titel { font-family: "{{ auszeichnungsschrift }}"; font-weight: 600; font-size: 0.82em; letter-spacing: 0.12em;
+  text-transform: uppercase; color: {{ farbe(akzent) }}; margin-bottom: 0.4em; }
+{% if fuss_y is not none %}
+.u4-fuss { position: absolute; left: {{ u4.x + rand }}mm; top: {{ fuss_y }}mm; height: 4.5mm;
+  width: {{ ((feld_x - rand - 4) if feld_x else (u4.b - 2 * rand)) | round(2) }}mm;
+  font-family: "{{ auszeichnungsschrift }}"; font-size: {{ ([7.5, 8 * massstab] | max) | round(2) }}pt; line-height: 4.5mm;
+  letter-spacing: 0.06em; color: {{ farbe(leise) }}; white-space: nowrap; overflow: hidden; }
+.u4-fuss .preis { font-variant-numeric: lining-nums tabular-nums; }
+{% endif %}
+{% if barcode %}
+.strichcode { position: absolute; left: {{ feld_x }}mm; top: {{ feld_y }}mm; width: {{ barcode.b }}mm; height: {{ barcode.h }}mm;
+  background: {{ farbe('#ffffff') }}; box-sizing: border-box; padding: 1mm; text-align: center; }
+.strichcode p { font-family: "{{ auszeichnungsschrift }}"; font-size: 7pt; line-height: 3.6mm; white-space: nowrap;
+  color: {{ farbe('#000000', 'text') }}; font-variant-numeric: lining-nums tabular-nums; }
+.ean { position: relative; margin: 0 auto; }
+.ean svg { display: block; }
+.ean-ziffern { position: absolute; left: 0; right: 0; height: 3mm; }
+.ean-ziffern span { position: absolute; top: 0; text-align: center; font-family: "{{ auszeichnungsschrift }}";
+  font-size: 6.6pt; line-height: 1; color: {{ farbe('#000000', 'text') }}; font-variant-numeric: lining-nums tabular-nums; }
+.ean-ziffern span:first-child { text-align: left; }
+{% endif %}
+
+{% if hilfslinien %}
+/* ------------------------------------------------- Hilfslinien (Ansicht) */
+.hl { position: absolute; box-sizing: border-box; }
+.hl-beschnitt { background: rgba(224, 33, 138, 0.13); }
+.hl-endformat { left: 0; top: 0; width: {{ m.breite }}mm; height: {{ m.hoehe }}mm; border: 0.25mm solid #e0218a; }
+.hl-falz { top: -{{ b }}mm; height: {{ m.hoehe + 2 * b }}mm; width: 0; border-left: 0.25mm dashed #1a6fd1; }
+.hl-sicher { border: 0.2mm dotted #1f9d55; }
+.hl-feld { border: 0.25mm dashed #1a6fd1; background: rgba(26, 111, 209, 0.07); }
+.hl-schrift { position: absolute; font-family: "{{ auszeichnungsschrift }}"; font-size: 5.5pt; line-height: 1;
+  color: #1a6fd1; white-space: nowrap; letter-spacing: 0.04em; }
+.hl-feld .hl-schrift { position: static; display: block; text-align: center; margin-top: 40%; }
+.hl-mitte { text-align: center; }
+{% endif %}
+</style>
+</head>
+<body>
+<div class="grund"></div>
+
+{# ------------------------------------------------------------ Rueckseite #}
+<div class="u4-text">
+  {% for a in klappentext %}<p{% if loop.first and klappentext | length > 1 %} class="anreisser"{% endif %}>{{ a }}</p>{% endfor %}
+  {% if vita %}
+  <div class="vita">
+    {% if werk.autor %}<p class="vita-titel">{{ autor }}</p>{% endif %}
+    {% for a in vita %}<p>{{ a }}</p>{% endfor %}
+  </div>
+  {% endif %}
+</div>
+{% if fuss_y is not none %}
+<div class="u4-fuss">{% if werk.verlag %}{{ verlag }}{% endif %}{% if werk.verlag and preis %}<span> · </span>{% endif %}{% if preis %}<span class="preis">{{ preis }}</span>{% endif %}</div>
+{% endif %}
+{% if barcode %}
+<div class="strichcode"><p>{{ barcode.isbn }}</p>{{ barcode.html }}</div>
+{% endif %}
+
+{# --------------------------------------------------------------- Ruecken #}
+{% if ruecken_pt %}
+<div class="ruecken-text">
+  {% if werk.autor %}<span class="r-autor">{{ autor }}</span>{% endif %}
+  <span class="r-titel">{{ titel }}</span>
+  {% if werk.verlag %}<span class="r-verlag">{{ verlag }}</span>{% endif %}
+</div>
+{% endif %}
+
+{# ----------------------------------------------------------- Vorderseite #}
+{% if stil == 'bild' %}
+<div class="u1-bild"><img src="{{ titelbild }}" alt=""></div>
+<div class="u1-kopf">
+  {% if werk.autor %}<p class="autor-oben">{{ autor }}</p>{% endif %}
+  <h1 class="titel">{{ titel }}</h1>
+  {% if werk.untertitel %}<p class="untertitel">{{ untertitel }}</p>{% endif %}
+</div>
+{% else %}
+<div class="u1-kopf">
+  {% if werk.gattung %}<p class="gattung">{{ gattung }}</p><div class="linie"></div>{% endif %}
+  <h1 class="titel">{{ titel }}</h1>
+  {% if werk.untertitel %}<p class="untertitel">{{ untertitel }}</p>{% endif %}
+</div>
+{% if titelbild %}<div class="u1-rahmen"><img src="{{ titelbild }}" alt=""></div>{% endif %}
+{% if werk.autor %}<p class="autor">{{ autor }}</p>{% endif %}
+{% endif %}
+
+{% if hilfslinien %}
+{# -------------------------------------------------- Hilfslinien (Ansicht) #}
+<div class="hl hl-beschnitt" style="left: -{{ b }}mm; top: -{{ b }}mm; width: {{ m.breite + 2 * b }}mm; height: {{ b }}mm"></div>
+<div class="hl hl-beschnitt" style="left: -{{ b }}mm; top: {{ m.hoehe }}mm; width: {{ m.breite + 2 * b }}mm; height: {{ b }}mm"></div>
+<div class="hl hl-beschnitt" style="left: -{{ b }}mm; top: 0; width: {{ b }}mm; height: {{ m.hoehe }}mm"></div>
+<div class="hl hl-beschnitt" style="left: {{ m.breite }}mm; top: 0; width: {{ b }}mm; height: {{ m.hoehe }}mm"></div>
+<div class="hl hl-endformat"></div>
+<div class="hl hl-falz" style="left: {{ m.ruecken_x }}mm"></div>
+<div class="hl hl-falz" style="left: {{ m.ruecken_x + m.ruecken }}mm"></div>
+{% if m.hardcover %}
+<div class="hl hl-falz" style="left: {{ u4.b }}mm"></div>
+<div class="hl hl-falz" style="left: {{ u1.x }}mm"></div>
+{% endif %}
+<div class="hl hl-sicher" style="left: {{ m.sicher }}mm; top: {{ m.sicher }}mm; width: {{ u4.b - 2 * m.sicher }}mm; height: {{ m.hoehe - 2 * m.sicher }}mm"></div>
+<div class="hl hl-sicher" style="left: {{ u1.x + m.sicher }}mm; top: {{ m.sicher }}mm; width: {{ u1.b - 2 * m.sicher }}mm; height: {{ m.hoehe - 2 * m.sicher }}mm"></div>
+{% if feld and not barcode %}
+<div class="hl hl-feld" style="left: {{ feld_x }}mm; top: {{ feld_y }}mm; width: {{ feld[0] }}mm; height: {{ feld[1] }}mm"><span class="hl-schrift">Strichcode ({{ e.dienst_name }})</span></div>
+{% endif %}
+{% if datenfeld %}
+<div class="hl hl-feld" style="left: {{ m.sicher }}mm; top: {{ m.hoehe - m.sicher - datenfeld[1] }}mm; width: {{ datenfeld[0] }}mm; height: {{ datenfeld[1] }}mm"><span class="hl-schrift">Datenfeld ({{ e.dienst_name }})</span></div>
+{% endif %}
+{% if b >= 2.5 %}
+<span class="hl-schrift hl-mitte" style="left: 0; width: {{ u4.b }}mm; top: -{{ (b / 2 + 0.9) | round(2) }}mm">RÜCKSEITE · U4</span>
+<span class="hl-schrift hl-mitte" style="left: {{ m.ruecken_x - 20 }}mm; width: {{ m.ruecken + 40 }}mm; top: -{{ (b / 2 + 0.9) | round(2) }}mm">RÜCKEN {{ ('%.1f' % m.ruecken).replace('.', ',') }} MM</span>
+<span class="hl-schrift hl-mitte" style="left: {{ u1.x }}mm; width: {{ u1.b }}mm; top: -{{ (b / 2 + 0.9) | round(2) }}mm">VORDERSEITE · U1</span>
+<span class="hl-schrift hl-mitte" style="left: 0; width: {{ m.breite }}mm; top: {{ (m.hoehe + b / 2 - 0.9) | round(2) }}mm">GESAMT {{ ('%.1f' % m.gesamt_b).replace('.', ',') }} × {{ ('%.1f' % m.gesamt_h).replace('.', ',') }} MM MIT {{ ('%.1f' % b).replace('.', ',') }} MM {{ 'EINSCHLAG' if m.hardcover else 'BESCHNITT' }} · {{ m.seiten }} SEITEN</span>
+{% endif %}
+{% endif %}
+</body>
+</html>

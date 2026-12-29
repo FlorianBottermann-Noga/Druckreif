@@ -1,0 +1,10 @@
+{% if e.bild.url %}
+<figure class="bild lage-{{ e.bild.lage }}{{ ' kopfbild' if kopfbild and e.bild.lage == 'oben' }}"{% if e.bild.anker %} id="{{ e.bild.anker }}"{% endif %}>
+  <img src="{{ e.bild.url }}" alt="{{ e.bild.alt or ((e.bild.unterschrift or e.bild.beschreibung) | striptags) }}">
+  {% if e.bild.unterschrift or e.bild.marke %}<figcaption>{{ e.bild.unterschrift | safe }}{% if e.bild.marke %}{% if e.bild.unterschrift %}<span class="ki-trenner"> · </span>{% endif %}<span class="ki-marke">{{ e.bild.marke }}</span>{% endif %}</figcaption>{% endif %}
+</figure>
+{% else %}
+<figure class="bild bildplatz lage-{{ e.bild.lage }}">
+  <span><b>Bildplatz</b>{% if e.bild.beschreibung %} – {{ e.bild.beschreibung | safe }}{% endif %}</span>
+</figure>
+{% endif %}

@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Sprachpaket für Druckreif: LanguageTool (LGPL 2.1) mit Deutsch und
+  Englisch, aus Maven Central. Der Bau auf GitHub sammelt daraus mit
+  `mvn dependency:copy-dependencies` alle Bibliotheken, legt eine schlanke
+  Java-Laufzeit (jlink) dazu und gibt beides als Sprachpaket frei.
+  Neue LanguageTool-Fassung: nur die Versionsnummer unten ändern.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>druckreif</groupId>
+  <artifactId>sprachpaket</artifactId>
+  <version>1</version>
+  <packaging>pom</packaging>
+  <properties>
+    <languagetool.version>6.8</languagetool.version>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+  </properties>
+  <dependencies>
+    <dependency>
+      <groupId>org.languagetool</groupId>
+      <artifactId>languagetool-server</artifactId>
+      <version>${languagetool.version}</version>
+      <exclusions>
+        <!-- alle übrigen Sprachen: Druckreif setzt Deutsch und Englisch -->
+        <exclusion>
+          <groupId>org.languagetool</groupId>
+          <artifactId>language-all</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.languagetool</groupId>
+      <artifactId>language-de</artifactId>
+      <version>${languagetool.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.languagetool</groupId>
+      <artifactId>language-en</artifactId>
+      <version>${languagetool.version}</version>
+    </dependency>
+    <!-- Die Spracherkennung des Servers verlangt beim Start Spanisch,
+         Katalanisch und Portugiesisch (CommonWordsDetector). Geprüft wird
+         damit nichts. -->
+    <dependency>
+      <groupId>org.languagetool</groupId>
+      <artifactId>language-es</artifactId>
+      <version>${languagetool.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.languagetool</groupId>
+      <artifactId>language-ca</artifactId>
+      <version>${languagetool.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.languagetool</groupId>
+      <artifactId>language-pt</artifactId>
+      <version>${languagetool.version}</version>
+    </dependency>
+  </dependencies>
+</project>

@@ -1,0 +1,7 @@
+daten/
+.venv/
+__pycache__/
+*.pyc
+build/
+dist/
+druckreif/_stand.py

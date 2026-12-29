@@ -1,0 +1,483 @@
+name: Druckreif
+
+# Jeder Push wird zu einem geprueften Installer fuer Windows und einem fuer
+# Linux. Die Freigabe `entwicklung` holt sich das Programm von selbst.
+#
+#  1. referenz (Linux)   Tests und Referenzsatz im Linux-Bild (Debian, Pango) -
+#                        der Satz, an dem sich jedes Programm messen muss.
+#  2. windows            Programm bauen (PyInstaller + Pango aus MSYS2 +
+#                        Ersatzschriften und Regeln aus dem Referenzbild),
+#                        Tests, Referenzsatz MIT DEM FERTIGEN PROGRAMM, Vergleich
+#                        Seite fuer Seite mit Linux, Installer bauen, still
+#                        installieren, starten, abnehmen, deinstallieren.
+#  3. linux              Programm im Referenzbild bauen und in frischen Linux-
+#                        Umgebungen abnehmen (linux/pruefen.py): installieren,
+#                        starten, Ausgaben, darueber installieren, Referenzsatz
+#                        Seite fuer Seite vergleichen, entfernen.
+#  4. freigabe           nur wenn alles gruen ist: Druckreif-Setup.exe,
+#                        Druckreif-Setup.run, SHA256SUMS und stand.json (Pruef-
+#                        summen, Baunummer) unter der Marke `entwicklung`. Von dort
+#                        holen sie das Programm und installieren.ps1/.sh.
+#                        Nur dieser Schritt darf schreiben.
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths-ignore: ['**.md', 'docs/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: druckreif-entwicklung
+  cancel-in-progress: true
+
+jobs:
+  referenz:
+    name: Linux – Tests und Referenzsatz
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      bau: ${{ steps.bau.outputs.nummer }}
+    steps:
+      # Installierte Programme nehmen nur eine hoehere Baunummer an. Die Zaehlung
+      # von GitHub hat mit dem oeffentlichen Repository neu begonnen, vorher gab es
+      # schon Bau 33: Deshalb zaehlt der Bau ab 100 weiter.
+      - name: Baunummer
+        id: bau
+        run: echo "nummer=$((GITHUB_RUN_NUMBER + 100))" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Referenzbild bauen
+        run: docker build --build-arg DRUCKREIF_STAND="${GITHUB_SHA}" -t druckreif:referenz .
+
+      - name: Tests im Referenzbild
+        run: |
+          docker run --rm --user druckreif -v "$PWD:/quelle:ro" -w /quelle -e DRUCKREIF_DATEN=/tmp/daten \
+            --entrypoint sh druckreif:referenz \
+            -c 'pip install --user -q -r requirements-dev.txt && python -m pytest -q -p no:cacheprovider'
+
+      - name: Referenzsatz setzen
+        run: |
+          mkdir -p "$RUNNER_TEMP/aus" && chmod 777 "$RUNNER_TEMP/aus"
+          docker run --rm --user druckreif -v "$PWD:/quelle:ro" -w /quelle -v "$RUNNER_TEMP/aus:/aus" \
+            --entrypoint sh druckreif:referenz -c 'python -m druckreif.referenz setzen /aus/satz'
+          ls -l "$RUNNER_TEMP/aus/satz"
+
+      - name: Ersatzschriften und Fontconfig-Regeln des Referenzbilds
+        run: |
+          mkdir -p "$RUNNER_TEMP/laufzeit"
+          docker run --rm --entrypoint sh druckreif:referenz \
+            -c 'tar -chf - -C /usr/share fonts -C /etc/fonts conf.d' | tar -xf - -C "$RUNNER_TEMP/laufzeit"
+          mv "$RUNNER_TEMP/laufzeit/fonts" "$RUNNER_TEMP/laufzeit/schriften"
+          docker run --rm --entrypoint cat druckreif:referenz /usr/share/doc/fonts-dejavu-core/copyright > "$RUNNER_TEMP/laufzeit/schriften/LIZENZ.txt"
+          find "$RUNNER_TEMP/laufzeit" -type f | sort
+          docker run --rm --entrypoint sh druckreif:referenz -c \
+            'dpkg-query -W -f "\${Package} \${Version}\n" libpango-1.0-0 libharfbuzz0b libfontconfig1 fonts-dejavu-core libfreetype6 || true' \
+            | tee "$RUNNER_TEMP/laufzeit/versionen-linux.txt"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: referenz-satz
+          path: ${{ runner.temp }}/aus/satz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: referenz-laufzeit
+          path: ${{ runner.temp }}/laufzeit
+
+  windows:
+    name: Windows – bauen, Satz vergleichen, installieren, freigeben
+    needs: referenz
+    runs-on: windows-2022
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write   # nur fuer die Anmeldung bei Azure Artifact Signing (OIDC), wenn signiert wird
+    env:
+      PYTHONUTF8: '1'   # Umlaute in Protokoll und Zusammenfassung
+      BAU: ${{ needs.referenz.outputs.bau }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      - name: Pango aus MSYS2 (UCRT64)
+        id: msys
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: mingw-w64-ucrt-x86_64-pango
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: referenz-satz
+          path: build/referenz-linux
+      - uses: actions/download-artifact@v4
+        with:
+          name: referenz-laufzeit
+          path: build/laufzeit-referenz
+
+      - name: Python-Pakete
+        run: |
+          python -m pip install -q --upgrade pip
+          python -m pip install -q -r requirements-programm.txt -r requirements-dev.txt
+
+      - name: Programm bauen
+        env:
+          MSYS_UCRT: ${{ steps.msys.outputs.msys2-location }}\ucrt64
+        run: |
+          printf 'STAND = "%s"\nNUMMER = %s\n' "$GITHUB_SHA" "$BAU" > druckreif/_stand.py
+          python -m PyInstaller --noconfirm --clean paket/druckreif.spec
+          python windows/laufzeit.py --msys "$MSYS_UCRT" --referenz build/laufzeit-referenz --ziel dist/Druckreif/_internal
+          python paket/lizenzen.py --ziel dist/Druckreif/_internal
+          du -sh dist/Druckreif
+
+      # ------------------------------------------------------------------
+      # Signieren (Authenticode) - nur wenn die Repository-Variable SIGNATUR
+      # gesetzt ist: "azure" (Azure Artifact Signing) oder "sslcom" (SSL.com
+      # eSigner). Ohne sie bleibt alles wie bisher. Einrichtung: windows/SIGNIEREN.md
+      - name: Azure anmelden (Signatur)
+        if: vars.SIGNATUR == 'azure'
+        uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Programm signieren (Azure Artifact Signing)
+        if: vars.SIGNATUR == 'azure'
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        with:
+          endpoint: ${{ vars.SIGNATUR_ENDPUNKT }}
+          signing-account-name: ${{ vars.SIGNATUR_KONTO }}
+          certificate-profile-name: ${{ vars.SIGNATUR_PROFIL }}
+          files: ${{ github.workspace }}\dist\Druckreif\Druckreif.exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          description: Druckreif
+
+      - name: Programm signieren (SSL.com eSigner)
+        if: vars.SIGNATUR == 'sslcom'
+        uses: sslcom/esigner-codesign@b7f8ff36fc0de8690fbbab8e5b4421d29802f747 # develop, Stand 2026-12
+        with:
+          command: sign
+          username: ${{ secrets.ES_USERNAME }}
+          password: ${{ secrets.ES_PASSWORD }}
+          credential_id: ${{ secrets.ES_CREDENTIAL_ID }}
+          totp_secret: ${{ secrets.ES_TOTP_SECRET }}
+          file_path: ${{ github.workspace }}/dist/Druckreif/Druckreif.exe
+          override: true
+          malware_block: false
+
+      - name: Signatur des Programms prüfen
+        if: vars.SIGNATUR == 'azure' || vars.SIGNATUR == 'sslcom'
+        shell: pwsh
+        run: |
+          $s = Get-AuthenticodeSignature dist\Druckreif\Druckreif.exe
+          "$($s.Status) – $($s.SignerCertificate.Subject) – Zeitstempel: $($null -ne $s.TimeStamperCertificate)"
+          if ($s.Status -ne 'Valid' -or $null -eq $s.TimeStamperCertificate) { throw "Druckreif.exe ist nicht gültig signiert" }
+
+      - name: Bibliotheksstände (MSYS2)
+        shell: msys2 {0}
+        run: pacman -Q | grep -E 'pango|harfbuzz|fontconfig|freetype|glib2|fribidi|cairo' | tee build/versionen-windows.txt
+
+      - name: Tests mit der Windows-Laufzeit
+        run: DRUCKREIF_LAUFZEIT="$PWD/dist/Druckreif/_internal" python -m pytest -q -p no:cacheprovider
+
+      - name: Referenzsatz mit dem fertigen Programm
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath dist\Druckreif\Druckreif.exe -ArgumentList '--referenzsatz', "$PWD\build\referenz-windows" -Wait -PassThru
+          Get-Content build\referenz-windows\protokoll.txt -ErrorAction SilentlyContinue | Select-Object -Last 40
+          if ($p.ExitCode -ne 0) { throw "Referenzsatz fehlgeschlagen ($($p.ExitCode))" }
+
+      - name: Satzvergleich Linux ↔ Windows
+        run: |
+          python -m druckreif.referenz vergleichen build/referenz-linux build/referenz-windows build/vergleich | tee build/vergleich.txt
+          { echo "### Satzvergleich Linux ↔ Windows"; echo; echo '```'; cat build/vergleich.txt; echo '```';
+            echo; echo "Linux:"; echo '```'; cat build/laufzeit-referenz/versionen-linux.txt; echo '```';
+            echo "Windows:"; echo '```'; cat build/versionen-windows.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Installer bauen
+        run: |
+          version="$(date -u +%Y.%-m.%-d).${BAU}"
+          iscc="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
+          if [ ! -f "$iscc" ]; then choco install innosetup -y --no-progress; fi
+          "$iscc" -Q "-DStand=${GITHUB_SHA}" "-DVersion=${version}" windows/druckreif.iss
+          ls -l build/installer
+          sha256sum build/installer/Druckreif-Setup.exe
+
+      - name: Installer signieren (Azure Artifact Signing)
+        if: vars.SIGNATUR == 'azure'
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        with:
+          endpoint: ${{ vars.SIGNATUR_ENDPUNKT }}
+          signing-account-name: ${{ vars.SIGNATUR_KONTO }}
+          certificate-profile-name: ${{ vars.SIGNATUR_PROFIL }}
+          files: ${{ github.workspace }}\build\installer\Druckreif-Setup.exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          description: Druckreif – Installation
+
+      - name: Installer signieren (SSL.com eSigner)
+        if: vars.SIGNATUR == 'sslcom'
+        uses: sslcom/esigner-codesign@b7f8ff36fc0de8690fbbab8e5b4421d29802f747 # develop, Stand 2026-12
+        with:
+          command: sign
+          username: ${{ secrets.ES_USERNAME }}
+          password: ${{ secrets.ES_PASSWORD }}
+          credential_id: ${{ secrets.ES_CREDENTIAL_ID }}
+          totp_secret: ${{ secrets.ES_TOTP_SECRET }}
+          file_path: ${{ github.workspace }}/build/installer/Druckreif-Setup.exe
+          override: true
+          malware_block: false
+
+      - name: Signatur des Installers prüfen
+        if: vars.SIGNATUR == 'azure' || vars.SIGNATUR == 'sslcom'
+        shell: pwsh
+        run: |
+          $s = Get-AuthenticodeSignature build\installer\Druckreif-Setup.exe
+          "$($s.Status) – $($s.SignerCertificate.Subject)"
+          if ($s.Status -ne 'Valid' -or $null -eq $s.TimeStamperCertificate) { throw "Der Installer ist nicht gültig signiert" }
+          "Signiert: $($s.SignerCertificate.Subject)" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+
+      - name: Still installieren, starten, abnehmen
+        run: |
+          ./build/installer/Druckreif-Setup.exe //VERYSILENT //SUPPRESSMSGBOXES //NORESTART //LOG="$PWD/build/installation.log"
+          prog="$LOCALAPPDATA/Programs/Druckreif"
+          test -f "$prog/Druckreif.exe"
+          test -f "$prog/_internal/gtk/libpango-1.0-0.dll"
+          test -f "$USERPROFILE/Desktop/Druckreif.lnk"
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:8091/gesund > build/gesund.json && break; sleep 2; done
+          cat build/gesund.json; echo
+          python -c "import json; g=json.load(open('build/gesund.json')); assert g['art']=='windows' and g['stand']=='${GITHUB_SHA}', g"
+          curl -fsS http://127.0.0.1:8091/ | grep -q "Druckreif"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8091/api/werke -d '{}')" = 403
+          curl -fsS http://127.0.0.1:8091/api/programm | tee build/programm.json; echo
+          # Probetext als UTF-8-Datei: Die Kommandozeile von Windows verliert Sonderzeichen.
+          python -c "import json; json.dump({'typ': 'chronik', 'text': '# Probe\\n\\n## 1989 \\u2013 Wende\\n\\nText \\u201eim\\u201c Satz.\\n\\n## 2001 \\u2013 Neubau\\n\\nMehr Text.'}, open('build/probe.json', 'w', encoding='utf-8'), ensure_ascii=False)"
+          kennung="$(curl -fsS -X POST -H 'X-Druckreif: 1' -H 'Content-Type: application/json; charset=utf-8' \
+            --data-binary @build/probe.json http://127.0.0.1:8091/api/einlesen | python -c 'import json,sys; print(json.load(sys.stdin)["werke"][0])')"
+          for art in druck.pdf bildschirm.pdf buch.epub web.html expose.pdf; do
+            curl -fsS "http://127.0.0.1:8091/api/werke/${kennung}/export/${art}" -o "build/probe-${art}"
+            ls -l "build/probe-${art}"
+          done
+          head -c 5 build/probe-druck.pdf | grep -q '%PDF-'
+          # Ein zweiter Start erkennt das laufende Programm und beendet sich sofort.
+          timeout 30 "$prog/Druckreif.exe" --dienst
+          # Doppelklick, waehrend Druckreif laeuft: Der zweite Start weckt das laufende Programm
+          # (es sieht nach einem neuen Stand und oeffnet sonst das Fenster) und endet selbst.
+          timeout 30 "$prog/Druckreif.exe"
+          for i in $(seq 1 20); do grep -q "Weiterer Start" "$LOCALAPPDATA/Druckreif/protokoll.txt" && break; sleep 1; done
+          grep "Weiterer Start" "$LOCALAPPDATA/Druckreif/protokoll.txt"
+
+      - name: Über das laufende Programm installieren (wie die Aktualisierung)
+        run: |
+          pids() { tasklist //FI 'IMAGENAME eq Druckreif.exe' //FO CSV //NH | grep Druckreif | cut -d, -f2 | tr -d '"' | sort | tr '\n' ' '; }
+          vorher="$(pids)"; echo "vorher: $vorher"
+          test -n "$vorher"
+          # Genau die Schalter, mit denen das Programm sich selbst aktualisiert.
+          ./build/installer/Druckreif-Setup.exe //VERYSILENT //SUPPRESSMSGBOXES //NORESTART //CLOSEAPPLICATIONS //LOG="$PWD/build/ueberinstallation.log"
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:8091/gesund > build/gesund-danach.json && break; sleep 2; done
+          cat build/gesund-danach.json; echo
+          python -c "import json; g=json.load(open('build/gesund-danach.json')); assert g['art']=='windows' and g['stand']=='${GITHUB_SHA}', g"
+          nachher="$(pids)"; echo "nachher: $nachher"
+          # Das alte Programm wurde geschlossen, das neue laeuft.
+          test -n "$nachher"
+          for pid in $vorher; do case " $nachher " in *" $pid "*) echo "Prozess $pid lief weiter"; exit 1;; esac; done
+
+      - name: Deinstallieren (Werke bleiben)
+        run: |
+          taskkill //IM Druckreif.exe //F || true
+          sleep 2
+          "$LOCALAPPDATA/Programs/Druckreif/unins000.exe" //VERYSILENT //SUPPRESSMSGBOXES
+          for i in $(seq 1 30); do [ ! -f "$LOCALAPPDATA/Programs/Druckreif/Druckreif.exe" ] && break; sleep 1; done
+          test ! -f "$LOCALAPPDATA/Programs/Druckreif/Druckreif.exe"
+          test ! -f "$USERPROFILE/Desktop/Druckreif.lnk"
+          ls "$USERPROFILE/Documents/Druckreif/werke"
+
+      # Genau der Befehl aus dem README, nur von diesem Rechner statt von GitHub: erst frisch mit
+      # Windows PowerShell 5.1, dann mit PowerShell 7 ueber das laufende Programm.
+      - name: Per Befehl installieren (installieren.ps1)
+        run: |
+          mkdir -p build/quelle && cp build/installer/Druckreif-Setup.exe installieren.ps1 build/quelle/
+          (cd build/quelle && sha256sum --text Druckreif-Setup.exe > SHA256SUMS && cat SHA256SUMS)
+          python -m http.server 9123 --bind 127.0.0.1 --directory build/quelle >/dev/null 2>&1 &
+          dienst=$!
+          export DRUCKREIF_QUELLE=http://127.0.0.1:9123
+          for i in $(seq 1 20); do curl -fsS -o /dev/null $DRUCKREIF_QUELLE/SHA256SUMS && break; sleep 0.5; done
+          abfragen() {
+            for i in $(seq 1 60); do curl -fsS http://127.0.0.1:8091/gesund > build/gesund-befehl.json && break; sleep 1; done
+            python -c "import json; g=json.load(open('build/gesund-befehl.json')); assert g['stand']=='${GITHUB_SHA}', g"
+          }
+          for schale in powershell pwsh; do
+            echo "== $schale"
+            timeout 300 $schale -NoProfile -Command "irm $DRUCKREIF_QUELLE/installieren.ps1 | iex; exit \$LASTEXITCODE"
+            abfragen
+            test -f "$USERPROFILE/Desktop/Druckreif.lnk"
+          done
+          # Eine verfaelschte Datei wird nicht ausgefuehrt.
+          printf 'x' >> build/quelle/Druckreif-Setup.exe
+          ! timeout 60 powershell -NoProfile -Command "irm $DRUCKREIF_QUELLE/installieren.ps1 | iex; exit \$LASTEXITCODE" | tee build/befehl.txt
+          grep -q "nicht heil angekommen" build/befehl.txt
+          kill $dienst
+          taskkill //IM Druckreif.exe //F
+          sleep 2
+          "$LOCALAPPDATA/Programs/Druckreif/unins000.exe" //VERYSILENT //SUPPRESSMSGBOXES
+
+      - name: Protokolle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-pruefung
+          path: |
+            build/vergleich
+            build/vergleich.txt
+            build/referenz-windows/protokoll.txt
+            build/installation.log
+            build/ueberinstallation.log
+            build/versionen-windows.txt
+            build/*.json
+
+      - name: Installer für die Freigabe
+        uses: actions/upload-artifact@v4
+        with:
+          name: installer
+          path: build/installer/Druckreif-Setup.exe
+          retention-days: 7
+
+  linux:
+    name: Linux – bauen, installieren, Satz vergleichen
+    needs: referenz
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Bau-Bild (Referenzbild und PyInstaller)
+        run: |
+          docker build --build-arg DRUCKREIF_STAND="${GITHUB_SHA}" -t druckreif:referenz .
+          docker build -f linux/Dockerfile -t druckreif:bau .
+
+      - name: Programm und Installer bauen
+        run: |
+          docker run --rm -v "$PWD:/bau" -w /bau druckreif:bau sh linux/bauen.sh "$GITHUB_SHA" "$BAU"
+          sudo chown -R "$(id -u):$(id -g)" build dist
+          ls -l build/installer
+          sha256sum build/installer/Druckreif-Setup.run
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: referenz-satz
+          path: build/referenz-linux
+
+      # Frische Systeme ohne Pango und Schriften - und das Referenzbild selbst, das eigenes Pango mitbringt:
+      # Auch dort darf Druckreif nur seine Bibliotheken nehmen.
+      - name: Abnahme in frischen Linux-Umgebungen
+        run: |
+          sudo apt-get install -y -q desktop-file-utils >/dev/null || sudo sh -c 'apt-get update -q && apt-get install -y -q desktop-file-utils' >/dev/null
+          python3 linux/pruefen.py --setup build/installer/Druckreif-Setup.run --stand "$GITHUB_SHA" --netz \
+            --helfer druckreif:referenz --aus build/abnahme $UMGEBUNGEN
+
+      - name: Satzvergleich
+        run: |
+          python3 -m venv "$RUNNER_TEMP/v" && "$RUNNER_TEMP/v/bin/pip" install -q -r requirements-dev.txt
+          { echo "### Satzvergleich Referenz ↔ installiertes Linux-Programm"; echo; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          anzahl=0
+          for satz in build/abnahme/satz-*; do
+            echo "== ${satz##*/satz-}"
+            "$RUNNER_TEMP/v/bin/python" -m druckreif.referenz vergleichen build/referenz-linux "$satz" "build/vergleich/${satz##*/satz-}" | tee build/v.txt
+            echo "${satz##*/satz-}: $(grep ERGEBNIS build/v.txt)" >> "$GITHUB_STEP_SUMMARY"
+            anzahl=$((anzahl + 1))
+          done
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          test "$anzahl" -eq "$(echo $UMGEBUNGEN | wc -w)"
+
+      - name: Protokolle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-pruefung
+          path: |
+            build/vergleich
+            build/abnahme/*.desktop
+            build/abnahme/*/protokoll.txt
+
+      - name: Installer für die Freigabe
+        uses: actions/upload-artifact@v4
+        with:
+          name: installer-linux
+          path: build/installer/Druckreif-Setup.run
+          retention-days: 7
+    env:
+      BAU: ${{ needs.referenz.outputs.bau }}
+      UMGEBUNGEN: debian:12-slim debian:13-slim ubuntu:24.04 ubuntu:26.04 fedora:43 druckreif:referenz
+
+  freigabe:
+    name: Freigabe „entwicklung“
+    needs: [referenz, windows, linux]
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write   # nur dieser Schritt schreibt ins Repository
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: installer
+          path: installer
+      - uses: actions/download-artifact@v4
+        with:
+          name: installer-linux
+          path: installer
+      - name: Freigabe aktualisieren
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BAU: ${{ needs.referenz.outputs.bau }}
+        run: |
+          test "$BAU" -gt 100   # ohne gueltige Nummer keine Freigabe
+          python3 - <<'PY'
+          import hashlib, json, os, datetime
+          summe = lambda name: hashlib.sha256(open(f"installer/{name}", "rb").read()).hexdigest()
+          json.dump({"stand": os.environ["GITHUB_SHA"], "nummer": int(os.environ["BAU"]),
+                     "zweig": os.environ["GITHUB_REF_NAME"],
+                     "datum": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
+                     # Oben seit jeher Windows: Auch aeltere Programme lesen diese Datei.
+                     "sha256": summe("Druckreif-Setup.exe"), "linux": {"sha256": summe("Druckreif-Setup.run")}},
+                    open("installer/stand.json", "w"), indent=1)
+          PY
+          (cd installer && sha256sum --text Druckreif-Setup.exe Druckreif-Setup.run > SHA256SUMS)
+          cat installer/stand.json installer/SHA256SUMS
+          titel="Druckreif – Bau ${BAU} (${GITHUB_SHA::7})"
+          roh="https://raw.githubusercontent.com/${GH_REPO}/main"
+          {
+            printf '**Windows** – in PowerShell:\n\n```powershell\nirm %s/installieren.ps1 | iex\n```\n\n' "$roh"
+            printf '**Linux** – im Terminal:\n\n```sh\nwget -qO- %s/installieren.sh | sh\n```\n\n' "$roh"
+            printf 'Ohne Befehl: `Druckreif-Setup.exe` laden und starten (Windows) oder `sh Druckreif-Setup.run` (Linux).\n\n'
+            printf 'Geprüfter Stand %s: Installation unter Windows und fünf Linux-Systemen erprobt, der Satz ist überall Seite für Seite gleich. ' "$GITHUB_SHA"
+            printf 'Frei für nicht kommerzielle Nutzung ([Lizenz](https://github.com/%s/blob/main/LICENSE)).\n' "$GH_REPO"
+          } > notiz.md
+          if gh release view entwicklung >/dev/null 2>&1; then
+            # Freigabe nie loeschen: wer gerade nachsieht, findet immer eine.
+            # Erst die Installer, dann stand.json, die auf sie verweist.
+            gh api -X PATCH "repos/${GH_REPO}/git/refs/tags/entwicklung" -f sha="$GITHUB_SHA" -F force=true >/dev/null
+            gh release upload entwicklung installer/Druckreif-Setup.exe installer/Druckreif-Setup.run --clobber
+            gh release upload entwicklung installer/SHA256SUMS installer/stand.json --clobber
+            gh release edit entwicklung --prerelease=false --latest --title "$titel" --notes-file notiz.md
+          else
+            gh release create entwicklung --latest --target "$GITHUB_SHA" --title "$titel" --notes-file notiz.md \
+              installer/Druckreif-Setup.exe installer/Druckreif-Setup.run installer/SHA256SUMS installer/stand.json
+          fi
+          { echo "### Freigabe \`entwicklung\`"; echo; echo "Stand \`${GITHUB_SHA}\` (Bau ${BAU}) – Druckreif aktualisiert sich beim nächsten Start."; } >> "$GITHUB_STEP_SUMMARY"

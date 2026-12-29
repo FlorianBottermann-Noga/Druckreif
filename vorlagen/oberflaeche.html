@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Druckreif</title>
+<link rel="icon" href="/statisch/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/statisch/app.css">
+</head>
+<body>
+<div class="app" id="app">
+
+<!-- Seitenleiste: Werke und Projekte, unten die Einstellungen. Einklappbar zur Symbolleiste, Breite ziehbar. -->
+<aside class="leiste" id="leiste" aria-label="Seitenleiste">
+  <div class="leiste-kopf">
+    <a class="marke" href="#werke" id="marke"><img src="/statisch/icon.svg" alt="" width="26" height="26"><span>Druckreif</span></a>
+    <button type="button" class="symbol" id="leiste-klappe" aria-controls="leiste" aria-expanded="true"
+            aria-label="Seitenleiste einklappen" title="Seitenleiste einklappen"></button>
+  </div>
+  <div class="leiste-oben">
+    <button type="button" class="leiste-eintrag leiste-neu" id="leiste-neu" title="Neues Werk" data-symbol="plus"><span>Neues Werk</span></button>
+    <a class="leiste-eintrag" href="#werke" id="leiste-alle" title="Alle Werke" data-symbol="regal"><span>Alle Werke</span><span class="leiste-zahl" id="leiste-alle-zahl"></span></a>
+    <button type="button" class="leiste-eintrag nur-schiene" id="leiste-projekte" title="Projekte" aria-haspopup="menu" data-symbol="ordner"><span>Projekte</span></button>
+  </div>
+  <nav class="leiste-liste" id="leiste-liste" aria-label="Projekte und Werke"></nav>
+  <div class="leiste-fuss">
+    <a class="leiste-eintrag" href="#einstellungen" id="knopf-einstellungen" title="Einstellungen" data-symbol="zahnrad"><span>Einstellungen</span></a>
+  </div>
+  <div class="leiste-griff" id="leiste-griff" role="separator" aria-orientation="vertical" aria-controls="leiste" tabindex="0"
+       aria-label="Breite der Seitenleiste" title="Ziehen ändert die Breite, Doppelklick setzt sie zurück"></div>
+</aside>
+<div class="leiste-schleier" id="leiste-schleier" hidden></div>
+
+<div class="haupt" id="haupt">
+<!-- Kopfleiste: links Seite bzw. Werk (Kennzeile + Titel), Mitte die drei Arbeitsschritte, rechts Werkzeuge -->
+<header class="kopf">
+  <div class="kopf-links">
+    <button type="button" class="symbol" id="kopf-menue" aria-controls="leiste" aria-expanded="false" aria-label="Seitenleiste öffnen" title="Seitenleiste" data-symbol="menue" hidden></button>
+    <a class="symbol" href="#werke" id="kopf-zurueck" aria-label="Zurück" title="Zurück (Esc)" data-symbol="zurueck" hidden></a>
+    <div class="werkkopf" id="werkkopf">
+      <div class="werkkopf-text">
+        <span class="werkkopf-zeile"><a href="#werke" id="werkprojekt" hidden></a><span id="werktyp"></span><span class="kopf-info" id="kopf-info"></span><span class="speicherstand" id="speicherstand" hidden></span></span>
+        <h1 id="werktitel"></h1>
+      </div>
+    </div>
+  </div>
+
+  <nav class="modi segment" id="modi" aria-label="Arbeitsschritt" hidden>
+    <button type="button" data-modus="inhalt">Inhalt</button>
+    <button type="button" data-modus="gestaltung">Gestaltung</button>
+    <button type="button" data-modus="veroeffentlichung">Veröffentlichung</button>
+  </nav>
+
+  <div class="kopf-rechts">
+    <div class="aktionen" id="bib-aktionen">
+      <button type="button" class="symbol" id="projekt-mehr" aria-haspopup="menu" aria-label="Projekt bearbeiten" title="Umbenennen, löschen" data-symbol="mehr" hidden></button>
+      <button type="button" class="primaer" id="knopf-neu" data-symbol="plus"><span>Neues Werk</span></button>
+    </div>
+    <div class="aktionen" id="werkaktionen" hidden>
+      <button type="button" class="symbol" id="knopf-vorschau-zeigen" aria-pressed="true" aria-controls="vorschau-spalte"
+              aria-label="Vorschau" title="Vorschau ein- oder ausblenden" data-symbol="vorschau"></button>
+      <button type="button" class="symbol" id="knopf-bilder" aria-label="Bilder des Werks" title="Bilder des Werks" data-symbol="bild"></button>
+      <button type="button" class="symbol" id="knopf-lesen" aria-label="Lesen"
+              title="Lesen – das Werk als Lese-Webseite in einem neuen Tab, ohne Bedienelemente" data-symbol="lesen"></button>
+      <span class="kopf-trenner" aria-hidden="true"></span>
+      <button type="button" id="knopf-pruefen" data-symbol="pruefen" title="Prüfen: Fehler und fehlende Angaben vor dem Druck, Rechtschreibung und Grammatik"><span>Prüfen</span><span class="zahl" id="pruefzahl" hidden></span></button>
+      <div class="menue">
+        <button type="button" class="primaer" id="knopf-export" aria-haspopup="menu" aria-expanded="false" aria-controls="exportmenue"
+                data-symbol="export"><span>Exportieren</span></button>
+        <div class="menue-liste" id="exportmenue" role="menu" aria-label="Exportieren" hidden>
+          <p class="menue-gruppe" role="presentation">Druck</p>
+          <button type="button" role="menuitem" data-art="druck.pdf" data-symbol="drucker"><b>Druck-PDF (Innenteil)</b><small>PDF/X für den Druckdienst, Farben für den Druck umgerechnet</small></button>
+          <button type="button" role="menuitem" data-art="umschlag.pdf" data-symbol="buch"><b>Umschlag</b><small>Vorder-, Rückseite und Buchrücken als PDF/X</small></button>
+          <p class="menue-gruppe" role="presentation">Digital</p>
+          <button type="button" role="menuitem" data-art="bildschirm.pdf" data-symbol="datei"><b>Digital-PDF</b><small>zum Lesen am Bildschirm, Inhaltsverzeichnis anklickbar</small></button>
+          <button type="button" role="menuitem" data-art="buch.epub" data-symbol="ebook"><b>E-Book (EPUB 3)</b><small>für Tolino, Apple Books, Kindle</small></button>
+          <button type="button" role="menuitem" data-art="web.html" data-symbol="web"><b>Lese-Webseite</b><small>eine einzelne Datei für den Browser, mit allen Bildern</small></button>
+          <p class="menue-gruppe" role="presentation">Verlag und Sicherung</p>
+          <button type="button" role="menuitem" data-art="expose.pdf" data-symbol="mappe"><b>Exposé &amp; Metadaten</b><small>für Verlag und Handel: Angaben, Rechte, KI-Erklärung, Leseprobe</small></button>
+          <button type="button" role="menuitem" data-art="werk.zip" data-symbol="sichern"><b>Werk sichern</b><small>Text, Einstellungen und alle Bilder in einer Datei, die Druckreif wieder einlesen kann</small></button>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- ------------------------------------------------------------ Bibliothek -->
+<main id="bibliothek" class="bibliothek" hidden>
+  <ul class="regal" id="werkliste" aria-label="Werke"></ul>
+  <section class="leerzustand projekt-leer" id="projekt-leer" hidden>
+    <h2>Dieses Projekt ist noch leer.</h2>
+    <p class="leise">Lege ein neues Werk an oder zieh in der Seitenleiste ein Werk auf das Projekt.</p>
+    <button type="button" class="primaer" id="projekt-leer-neu" data-symbol="plus"><span>Neues Werk</span></button>
+  </section>
+  <section class="willkommen" id="willkommen" hidden>
+    <p class="kicker">Willkommen</p>
+    <h2>Aus dem Entwurf wird ein Buch.</h2>
+    <p class="leise">Druckreif setzt deine Texte für Druck, E-Book und Web – mit Titelei, Impressum und Prüfung vor der Veröffentlichung.
+      Beginne mit einem leeren Werk oder übernimm einen Text.</p>
+    <div id="leer-platz"></div>
+  </section>
+</main>
+
+<dialog class="dialog" id="neu-dialog" aria-labelledby="neu-titel">
+  <header class="dialog-kopf">
+    <h2 id="neu-titel">Neues Werk</h2>
+    <button type="button" class="symbol" data-schliessen aria-label="Schließen" data-symbol="x"></button>
+  </header>
+  <div class="dialog-koerper" id="neu-ort">
+    <div class="neu" id="neu-inhalt">
+      <div class="neu-projekt" id="neu-projekt-zeile" hidden>
+        <label for="neu-projekt">In Projekt</label>
+        <select id="neu-projekt"><option value="">Ohne Projekt</option></select>
+      </div>
+      <section aria-labelledby="neu-leer">
+        <h3 class="kicker" id="neu-leer">Leer beginnen</h3>
+        <div class="typwahl" id="neu-knoepfe"></div>
+      </section>
+      <section class="einlesen" aria-labelledby="neu-text">
+        <h3 class="kicker" id="neu-text">Text übernehmen</h3>
+        <p class="leise">Ein Buch aus dem Digitalen Zwilling (Phase „Buch“), einen Entwurf aus einem Chat oder einen beliebigen Text einfügen.
+          Kapitel, Oberthemen, Jahreszahlen und Bildideen werden erkannt.</p>
+        <div class="einfuegefeld" id="einfuegefeld" contenteditable="true" role="textbox" aria-multiline="true"
+             aria-label="Text zum Übernehmen" data-platzhalter="Hier einfügen (Strg+V) …"></div>
+        <div class="einlesen-fuss">
+          <label class="kompakt">Werkart
+            <select id="einlese-typ">
+              <option value="">automatisch erkennen</option>
+            </select>
+          </label>
+          <label class="knopf datei-knopf" data-symbol="ordner"><span>Datei öffnen…</span>
+            <input type="file" id="einlese-datei" class="unsichtbar" accept=".zip,.json,.html,.htm,.txt,.md" multiple>
+          </label>
+          <span class="einlese-info" id="einlese-info" aria-live="polite"></span>
+          <button type="button" class="primaer" id="knopf-einlesen" disabled>Übernehmen</button>
+        </div>
+      </section>
+    </div>
+  </div>
+</dialog>
+
+<!-- ---------------------------------------------------------- Arbeitsplatz -->
+<main id="arbeitsplatz" class="arbeitsplatz" hidden>
+  <nav class="navigator" id="navigator" aria-label="Gliederung"></nav>
+  <section class="werkbereich" id="werkbereich" aria-label="Bearbeiten">
+    <div class="editor" id="editor"></div>
+  </section>
+  <div class="spaltengriff" id="vorschau-griff" role="separator" aria-orientation="vertical" aria-controls="vorschau-spalte"
+       aria-label="Breite der Vorschau" title="Ziehen, um die Vorschau breiter oder schmaler zu machen" tabindex="0"></div>
+  <section class="vorschau" id="vorschau-spalte" aria-label="Vorschau">
+    <div class="vorschau-kopf">
+      <div class="segment klein" role="group" aria-label="Umfang der Vorschau">
+        <button type="button" data-umfang="teil" aria-pressed="true" title="Nur den Teil setzen, an dem du arbeitest">Ausschnitt</button>
+        <button type="button" data-umfang="werk" aria-pressed="false" title="Das ganze Buch setzen">Ganzes Werk</button>
+        <button type="button" data-umfang="umschlag" aria-pressed="false" title="Vorderseite, Rücken und Rückseite mit Hilfslinien">Umschlag</button>
+      </div>
+      <span id="vorschau-erklaerung"></span>
+      <span class="vorschau-info" id="vorschau-info"></span>
+      <button type="button" class="symbol" id="knopf-vorschau" aria-label="Neu setzen" title="Neu setzen" data-symbol="aktualisieren"></button>
+    </div>
+    <iframe id="vorschau" title="Vorschau des Satzes"></iframe>
+  </section>
+</main>
+
+<!-- --------------------------------------------------------- Einstellungen -->
+<main id="einstellungen" class="einstellungen" hidden>
+  <nav class="einst-nav" id="einst-nav" aria-label="Bereiche der Einstellungen"></nav>
+  <div class="einst-seite" id="einst-seite"></div>
+</main>
+</div><!-- .haupt -->
+</div><!-- .app -->
+
+<aside class="seitenfenster" id="seitenfenster" hidden aria-labelledby="seitenfenster-titel">
+  <header class="seitenfenster-kopf">
+    <h2 id="seitenfenster-titel"></h2>
+    <button type="button" class="symbol" id="seitenfenster-zu" aria-label="Schließen" data-symbol="x"></button>
+  </header>
+  <div class="seitenfenster-inhalt" id="seitenfenster-inhalt"></div>
+</aside>
+
+<div class="meldung zu" id="meldung" role="status" aria-live="polite"></div>
+
+<script src="/statisch/app.js"></script>
+</body>
+</html>

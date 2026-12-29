@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Druckreif – Anmelden</title>
+<link rel="icon" href="/statisch/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/statisch/app.css">
+<style>
+  body { align-items: center; justify-content: center; padding: 24px; }
+  .anmelden { width: min(380px, 100%); display: flex; flex-direction: column; gap: 20px; padding: 32px;
+    background: var(--flaeche); border: 1px solid var(--linie); border-radius: var(--r-l); box-shadow: var(--schatten-2); }
+  .anmelden .marke { font-size: 18px; }
+  .anmelden p.leise { margin-top: -8px; }
+  .anmelden .fehler { color: var(--fehler); font-weight: 600; font-size: 13px; }
+</style>
+</head>
+<body>
+<form class="anmelden" method="post">
+  <span class="marke"><img src="/statisch/icon.svg" alt="" width="30" height="30"><span>Druckreif</span></span>
+  <p class="leise">Druckreif läuft auf einem Rechner in deinem Heimnetz. Den Zugangscode findest du dort in den Einstellungen unter „Heimnetz“.</p>
+  <!--FEHLER-->
+  <div class="feld">
+    <label for="code">Zugangscode</label>
+    <input id="code" name="code" type="password" inputmode="numeric" autocomplete="current-password" autofocus required>
+  </div>
+  <button class="primaer gross">Öffnen</button>
+</form>
+</body>
+</html>

@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="{{ angaben.sprache }}">
+<head>
+<meta charset="utf-8">
+<title>Exposé – {{ werk.titel or 'Ohne Titel' }}</title>
+<meta name="author" content="{{ werk.autor }}">
+<style>
+{% for s in schriften %}
+@font-face { font-family: "{{ s.familie }}"; src: url("{{ s.url }}"); font-weight: {{ s.gewicht }}; font-style: {{ s.stil }}; }
+{% endfor %}
+@page { size: A4; margin: 22mm 24mm 24mm;
+  @bottom-right { content: counter(page) " / " counter(pages); font: 8pt "{{ auszeichnungsschrift }}"; color: #8a8178; }
+  @bottom-left { content: {{ ((werk.titel or 'Ohne Titel') ~ (' · ' ~ werk.autor if werk.autor else '')) | css_text }}; font: 8pt "{{ auszeichnungsschrift }}"; color: #8a8178; } }
+@page :first { @bottom-left { content: none; } }
+html { font: 10.5pt/1.5 "{{ hauptschrift }}", serif; color: #221e1a; }
+body { margin: 0; }
+h1 { font-weight: 400; font-size: 26pt; line-height: 1.1; margin: 0 0 4pt; }
+h2 { font: 600 8.5pt "{{ auszeichnungsschrift }}"; letter-spacing: .12em; text-transform: uppercase; color: {{ werk.satz.akzentfarbe }};
+  margin: 18pt 0 6pt; padding-top: 6pt; border-top: .5pt solid #d8cfc1; break-after: avoid; }
+p { margin: 0 0 6pt; }
+.kicker { font: 600 8pt "{{ auszeichnungsschrift }}"; letter-spacing: .14em; text-transform: uppercase; color: #8a8178; margin: 0 0 10pt; }
+.untertitel { font-style: italic; font-size: 13pt; margin: 0 0 4pt; }
+.autor { font-size: 11pt; margin: 0 0 16pt; }
+.eckdaten { display: flex; gap: 0; border: .5pt solid #d8cfc1; border-radius: 3pt; margin: 0 0 6pt; }
+.eckdaten div { flex: 1; padding: 6pt 8pt; border-left: .5pt solid #d8cfc1; }
+.eckdaten div:first-child { border-left: 0; }
+.eckdaten b { display: block; font: 600 13pt "{{ hauptschrift }}"; }
+.eckdaten span { font: 7.5pt "{{ auszeichnungsschrift }}"; color: #8a8178; text-transform: uppercase; letter-spacing: .08em; }
+.pitch { font-size: 12pt; line-height: 1.45; font-style: italic; }
+table { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
+td, th { text-align: left; vertical-align: top; padding: 3pt 8pt 3pt 0; border-bottom: .4pt solid #e6dfd3; }
+th { font: 600 7.5pt "{{ auszeichnungsschrift }}"; text-transform: uppercase; letter-spacing: .06em; color: #6b635a; width: 34%; }
+.bilder th { width: auto; }
+.leise { color: #6b635a; font-size: 9pt; }
+.erklaerung { background: #f7f3ec; border-left: 2pt solid {{ werk.satz.akzentfarbe }}; padding: 8pt 10pt; }
+.erklaerung p:last-child { margin: 0; }
+.leseprobe { break-before: page; }
+.leseprobe .text { font-size: 11pt; line-height: 1.6; text-align: left; }
+.leseprobe .text p { margin: 0; text-indent: 1.2em; }
+.leseprobe .text p.erster, .leseprobe .text blockquote p { text-indent: 0; }
+.leseprobe h3 { font-weight: 400; font-size: 14pt; margin: 18pt 0 8pt; }
+.szenenwechsel { text-align: center; text-indent: 0 !important; margin: 8pt 0 !important; }
+figure { display: none; }
+.kontakt p { margin: 0; }
+</style>
+</head>
+<body>
+
+<p class="kicker">Exposé · {{ datum }}</p>
+<h1>{{ werk.titel or 'Ohne Titel' }}</h1>
+{% if werk.untertitel %}<p class="untertitel">{{ werk.untertitel }}</p>{% endif %}
+{% if werk.autor %}<p class="autor">{{ werk.autor }}</p>{% endif %}
+
+<div class="eckdaten">
+  <div><b>{{ angaben.genre or typname }}</b><span>Genre</span></div>
+  <div><b>{{ '{:,}'.format(umfang.woerter).replace(',', '.') }}</b><span>Wörter</span></div>
+  <div><b>{{ '{:,}'.format(umfang.zeichen).replace(',', '.') }}</b><span>Zeichen</span></div>
+  <div><b>ca. {{ umfang.normseiten }}</b><span>Normseiten</span></div>
+  <div><b>{{ umfang.teile }}</b><span>{{ 'Einträge' if werk.typ == 'chronik' else 'Teile' }}</span></div>
+</div>
+
+{% if angaben.kurzbeschreibung %}<h2>Pitch</h2><p class="pitch">{{ angaben.kurzbeschreibung }}</p>{% endif %}
+{% if angaben.synopsis %}<h2>Synopsis</h2>{% for a in angaben.synopsis.split('\n\n') %}<p>{{ a }}</p>{% endfor %}{% endif %}
+{% if angaben.zielgruppe %}<h2>Zielgruppe</h2><p>{{ angaben.zielgruppe }}</p>{% endif %}
+{% if angaben.vergleichstitel %}<h2>Vergleichstitel</h2>{% for z in angaben.vergleichstitel.splitlines() if z.strip() %}<p>{{ z }}</p>{% endfor %}{% endif %}
+{% if werk.klappentext %}<h2>Klappentext</h2>{% for a in werk.klappentext.split('\n\n') %}<p>{{ a }}</p>{% endfor %}{% endif %}
+{% if angaben.vita %}<h2>Über {{ werk.autor or 'die Verfasserin bzw. den Verfasser' }}</h2>{% for a in angaben.vita.split('\n\n') %}<p>{{ a }}</p>{% endfor %}{% endif %}
+
+<h2>Metadaten</h2>
+<table>{% for k, v in metadaten %}<tr><th>{{ k }}</th><td>{{ v }}</td></tr>{% endfor %}</table>
+
+<h2>KI-Nutzung und Urheberrecht</h2>
+<div class="erklaerung">
+  <p><b>KI-Kennzeichnung:</b> {{ ki_text or 'noch nicht angegeben' }}<br>
+     <b>Urheberrecht:</b> {{ urheberrecht or 'noch nicht angegeben' }}{% if ki.werkzeuge %}<br><b>Werkzeuge:</b> {{ ki.werkzeuge }}{% endif %}</p>
+  {% if ki_hinweis %}<p>{{ ki_hinweis }}</p>{% endif %}
+  {% if urheberrecht_erklaerung %}<p class="leise">{{ urheberrecht_erklaerung }}</p>{% endif %}
+  <p class="leise">{% for z in vermerk %}{{ z }} {% endfor %}{% if tdm %}Nutzungsvorbehalt für Text und Data Mining nach § 44b UrhG erklärt.{% endif %}</p>
+</div>
+
+{% if bilder %}
+<h2>Bildrechte</h2>
+<table class="bilder">
+  <tr><th>Datei</th><th>Herkunft</th><th>Werkzeug / Urheber</th><th>Lizenz</th></tr>
+  {% for b in bilder %}<tr><td>{{ b.datei }}</td><td>{{ b.herkunft_text or '– fehlt –' }}</td><td>{{ b.werkzeug or b.urheber or (werk.autor if b.herkunft == 'eigen' else '') }}</td><td>{{ b.lizenz }}</td></tr>{% endfor %}
+</table>
+{% endif %}
+
+{% if kontakt %}
+<h2>Kontakt</h2>
+<div class="kontakt">{% for z in kontakt %}<p>{{ z }}</p>{% endfor %}</div>
+{% endif %}
+
+{% if leseprobe %}
+<section class="leseprobe">
+  <p class="kicker">Leseprobe · Anfang, bis etwa {{ normseiten_probe }} Normseiten</p>
+  {% for k in leseprobe %}
+  {% if k.titel %}<h3>{{ k.titel }}</h3>{% endif %}
+  <div class="text">{{ k.html | safe }}</div>
+  {% endfor %}
+</section>
+{% endif %}
+</body>
+</html>

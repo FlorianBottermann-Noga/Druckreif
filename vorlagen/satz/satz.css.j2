@@ -1,0 +1,234 @@
+{# Satzregeln fuer Druck und Bildschirm-PDF. Alle Masse aus dem Werk. #}
+{% set lh = (satz.grad * satz.durchschuss) | round(2) %}
+{% set druck = modus != 'bildschirm' %}
+{% set neue_seite = 'right' if (druck and satz.kapitel_rechts) else 'page' %}
+{% set linie = ist_chronologie and satz.zeitleiste_stil != 'kapitel' %}
+:root { --akzent: {{ farbe(satz.akzentfarbe) }}; --tinte: {{ farbe('#1f1b17', 'text') }}; --leise: {{ farbe('#6b635a') }}; }
+
+@page {
+  size: {{ spiegel.breite }}mm {{ spiegel.hoehe }}mm;
+  margin: {{ spiegel.kopf }}mm {{ ((spiegel.bund + spiegel.aussen) / 2) | round(1) }}mm {{ spiegel.fuss }}mm;
+{% if modus == 'druck' and (satz.anschnitt or satz.schnittmarken) %}
+  {# Mit Schnittmarken waechst die Seite um ihren Platz; die Marken setzt
+     druck.pdfx_abschluss ausserhalb des Beschnitts. #}
+  bleed: {{ satz.anschnitt + (marken_platz if satz.schnittmarken else 0) }}mm;
+{% endif %}
+  @footnote { border-top: 0.4pt solid var(--leise); }
+}
+{% if modus != 'bildschirm' %}
+@page :left  { margin-left: {{ spiegel.aussen }}mm; margin-right: {{ spiegel.bund }}mm; }
+@page :right { margin-left: {{ spiegel.bund }}mm; margin-right: {{ spiegel.aussen }}mm; }
+{% endif %}
+
+{% if satz.seitenzahlen %}
+@page :left  { @bottom-left  { content: counter(page); } }
+@page :right { @bottom-right { content: counter(page); } }
+{% endif %}
+{% if satz.kolumnentitel %}
+@page :left  { @top-left  { content: string(werkkopf, first-except); } }
+@page :right { @top-right { content: string(kolumne, {{ 'first' if linie else 'first-except' }}); } }
+{% endif %}
+@page :left, :right {
+  @top-left    { font: italic {{ (satz.grad * 0.82) | round(2) }}pt "{{ hauptschrift }}"; color: var(--leise); vertical-align: bottom; padding-bottom: {{ (lh * 0.8) | round(2) }}pt; }
+  @top-right   { font: italic {{ (satz.grad * 0.82) | round(2) }}pt "{{ hauptschrift }}"; color: var(--leise); vertical-align: bottom; padding-bottom: {{ (lh * 0.8) | round(2) }}pt; }
+  @bottom-left { font: {{ (satz.grad * 0.85) | round(2) }}pt "{{ hauptschrift }}"; font-variant-numeric: oldstyle-nums; vertical-align: top; padding-top: {{ lh }}pt; }
+  @bottom-right{ font: {{ (satz.grad * 0.85) | round(2) }}pt "{{ hauptschrift }}"; font-variant-numeric: oldstyle-nums; vertical-align: top; padding-top: {{ lh }}pt; }
+}
+@page titelei { @top-left { content: none; } @top-right { content: none; } @bottom-left { content: none; } @bottom-right { content: none; } }
+@page bildseite { @top-left { content: none; } @top-right { content: none; } @bottom-left { content: none; } @bottom-right { content: none; } }
+@page :blank  { @top-left { content: none; } @top-right { content: none; } @bottom-left { content: none; } @bottom-right { content: none; } }
+
+html { font-family: "{{ hauptschrift }}", serif; font-size: {{ satz.grad }}pt; line-height: {{ lh }}pt;
+       color: var(--tinte); font-kerning: normal; font-variant-ligatures: common-ligatures;
+       font-variant-numeric: proportional-nums;
+       hyphenate-character: "-"; /* U+2010 fuehren die Buchschriften nicht */ }
+body { margin: 0; }
+/* Jeder Abschnitt beginnt mit einer leeren Marke: Werktitel als Kolumne,
+   bis ein Kapiteltitel ihn ersetzt. Auf der Anfangsseite bleibt der Kopf frei.
+   (Am Abschnitt selbst ginge es nicht: ein ueber mehrere Seiten laufender
+   Abschnitt saehe auf jeder Seite neu begonnen aus.) */
+.abschnitt { display: block; height: 0; margin: 0;
+  string-set: werkkopf {{ titel_roh | css_text }}, kolumne {{ titel_roh | css_text }}; }
+.zeitleiste > .abschnitt { string-set: werkkopf {{ titel_roh | css_text }}; }
+
+/* ---------------------------------------------------------------- Titelei */
+.titelei { page: titelei; break-after: page; height: 100%; }
+.schmutztitel { text-align: center; padding-top: 22%; }
+.schmutztitel-titel { font-size: 1em; letter-spacing: 0.16em; text-transform: uppercase; margin: 0; }
+.haupttitel { text-align: center; position: relative; padding-top: 12%; box-sizing: border-box;
+  height: {{ (spiegel.hoehe - spiegel.kopf - spiegel.fuss - 2) | round(1) }}mm; }
+.ht-autor { font-size: 0.86em; letter-spacing: 0.14em; text-transform: uppercase; margin: 0 0 {{ lh * 2 }}pt; }
+.ht-titel { font-size: 2.3em; line-height: 1.12; font-weight: 400; margin: 0 0 {{ lh }}pt; hyphens: manual; bookmark-level: none; }
+.ht-untertitel { font-style: italic; font-size: 1.1em; margin: 0; }
+/* Gattung (Kurzgeschichten, Novelle) wie im Buch des Zwillings: gesperrte Versalien unter einem kurzen Strich in der Akzentfarbe */
+.ht-gattung { margin: {{ lh * 1.5 }}pt 0 0; font-size: 0.78em; letter-spacing: 0.22em; text-transform: uppercase; }
+.ht-gattung::before { content: ""; display: block; width: 9mm; margin: 0 auto {{ (lh * 0.75) | round(2) }}pt; border-top: 1.2pt solid var(--akzent); }
+.ht-bild { margin: {{ lh * 2 }}pt auto 0; width: 70%; }
+/* Hochformatige Titelbilder duerfen die Seite nicht sprengen: hoechstens gut ein Drittel des Satzspiegels. */
+.ht-bild img { display: block; width: 100%; height: auto; max-height: {{ ((spiegel.hoehe - spiegel.kopf - spiegel.fuss) * 0.38) | round(0) }}mm; object-fit: contain; }
+.ht-verlag { position: absolute; left: 0; right: 0; bottom: 3%; margin: 0; font-size: 0.75em; text-transform: uppercase; letter-spacing: 0.14em; }
+.impressum, .impressum-ende { font-size: 0.8em; line-height: 1.4; color: var(--leise); hyphens: manual; }
+.impressum p, .impressum-ende p { margin: 0 0 0.6em; text-indent: 0; text-align: left; }
+.impressum-ende { break-before: {{ 'left' if druck else 'page' }}; page: titelei; }
+.imp-titel { font-variant: small-caps; letter-spacing: 0.05em; color: var(--tinte); }
+.imp-fiktion { font-style: italic; }
+.imp-frei p { margin: 0 0 0.6em; }
+a.seite { color: inherit; text-decoration: none; }
+a.seite::after { content: target-counter(attr(href), page); font-variant-numeric: oldstyle-nums; }
+.anhang { break-before: {{ 'right' if druck else 'page' }}; font-size: 0.85em; }
+.anhang-titel { font-weight: 400; font-size: 1.2em; margin: {{ lh * 4 }}pt 0 {{ lh * 2 }}pt; bookmark-level: 1; string-set: kolumne content(text);
+  {% if satz.stil != 'modern' %}text-align: center;{% endif %} }
+.nachweis { list-style: none; margin: 0; padding: 0; }
+.nachweis li { margin: 0 0 {{ (lh * 0.4) | round(2) }}pt; padding-left: 1em; text-indent: -1em; }
+/* KI-Kennzeichnung am Bild: klein, gesperrt, im Ton der Bildunterschrift */
+.ki-marke { font-family: "{{ auszeichnungsschrift }}"; font-style: normal; font-size: 0.78em; letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--leise); white-space: nowrap; }
+.ki-trenner { color: var(--leise); }
+.ht-bild figcaption { margin-top: {{ (lh * 0.3) | round(2) }}pt; font-size: 0.9em; line-height: 1; }
+.widmung { text-align: center; font-style: italic; padding-top: 25%; }
+.widmung p { text-indent: 0; }
+.kopf-ohne-titelei { text-align: {{ 'center' if satz.stil != 'modern' else 'left' }}; margin: {{ lh * 2 }}pt 0 {{ lh * 2 }}pt; }
+.kopf-ohne-titelei .ht-titel { font-size: 2em; }
+
+/* --------------------------------------------------------------- Inhalt */
+.inhalt { page: titelei; break-before: {{ 'right' if druck else 'page' }}; break-after: page; }
+.inhalt-titel { font-weight: 400; font-size: 1.3em; margin: {{ lh * 3 }}pt 0 {{ lh * 2 }}pt; bookmark-level: 1;
+  {% if satz.stil != 'modern' %}text-align: center; font-size: 0.95em; text-transform: uppercase; letter-spacing: 0.16em;{% endif %} }
+.inhalt ol { list-style: none; margin: 0; padding: 0; }
+/* In der Chronik stehen Folgezeilen langer Titel unter dem Titel, nicht unter dem Datum. */
+.inhalt li { margin: 0 0 {{ (lh * 0.35) | round(2) }}pt; }
+.inhalt a { color: inherit; text-decoration: none; }
+.inhalt a::after { content: leader(" . ") target-counter(attr(href), page); font-variant-numeric: oldstyle-nums; }
+.inhalt li.mit-datum { position: relative; padding-left: 22mm; }
+/* Der aeussere Rahmen traegt die Schrift des Titels: So steht die Jahreszahl
+   auf derselben Grundlinie wie die erste Titelzeile. */
+.toc-datum { position: absolute; left: 0; width: 20mm; }
+.toc-datum > span { font-family: "{{ auszeichnungsschrift }}"; font-size: 0.78em; color: var(--akzent); font-weight: 600; }
+.inhalt li.hervor { font-weight: 600; }
+
+/* ---------------------------------------------------------------- Kapitel */
+.kapitel { break-before: {{ 'right' if (druck and satz.kapitel_rechts and mehrteilig) else ('page' if mehrteilig else 'auto') }}; }
+.kapitel-kopf { margin: {{ lh * 4 }}pt 0 {{ lh * 3 }}pt; {% if satz.stil != 'modern' %}text-align: center;{% endif %} }
+/* Der Kopf bleibt beisammen: Achse und Zwischenzeile nie allein am Seitenende. */
+.kapitel-kopf { break-inside: avoid; }
+.kapitel-nummer { font-size: 1.4em; margin: 0 0 {{ lh * 0.5 }}pt; color: var(--akzent); font-variant-numeric: lining-nums; text-indent: 0; }
+.kapitel-titel { font-weight: 400; font-size: 1.45em; line-height: 1.25; margin: 0; string-set: kolumne content(text); bookmark-level: 1; hyphens: manual;
+  {% if satz.stil == 'modern' %}font-family: "{{ auszeichnungsschrift }}"; font-weight: 600; font-size: 1.2em; letter-spacing: -0.01em;{% endif %} }
+{% if satz.titelei %}
+/* Vorbemerkung und Nachwort beginnen auf eigener Seite, der Text danach ebenso. */
+.nebentext, .nebentext + .kapitel, .nebentext + .zeitleiste { break-before: {{ neue_seite }}; }
+/* Ein Text ohne eigenen Kopf beginnt nach der Vorbemerkung nicht ganz oben. */
+.nebentext + .kapitel > .abschnitt + .text, .nebentext + .kapitel > .abschnitt + figure { margin-top: {{ lh * 4 }}pt; }
+{% endif %}
+.nebentext .kapitel-titel { margin: {{ lh * 4 }}pt 0 {{ lh * 2 }}pt; {% if satz.stil != 'modern' %}text-align: center;{% endif %} }
+.kapitel-untertitel { font-style: italic; margin: {{ lh * 0.5 }}pt 0 0; text-indent: 0; }
+{% if satz.stil == 'ruhig' %}.kapitel-kopf { margin-top: {{ lh * 8 }}pt; } .kapitel-nummer { display: none; }{% endif %}
+
+/* ------------------------------------------------------------------ Text */
+.text p { margin: 0; text-indent: 1em; text-align: {{ 'justify' if satz.blocksatz else 'left' }}; hyphens: manual;
+  orphans: 2; widows: 2; }
+.text p.erster, .text p.erster-eintrag, .text blockquote p { text-indent: 0; }
+.zwischentitel { font-size: 1em; font-weight: 600; margin: {{ lh }}pt 0 0; line-height: {{ lh }}pt; break-after: avoid; bookmark-level: 2;
+  {% if satz.stil == 'klassisch' %}font-weight: 400; font-size: 0.82em; text-transform: uppercase; letter-spacing: 0.12em; text-align: center;{% endif %} }
+h4.zwischentitel { font-style: italic; font-weight: 400; font-size: 1em; text-transform: none; letter-spacing: 0; }
+.szenenwechsel { text-align: center !important; letter-spacing: 0.05em; text-indent: 0 !important; margin: {{ lh * 0.5 }}pt 0 !important; color: var(--akzent); break-after: avoid; }
+blockquote { margin: {{ (lh * 0.5) | round(2) }}pt 1.5em; font-size: 0.93em; }
+.fehlt { color: {{ farbe('#b3261e') }}; border: 1pt dashed {{ farbe('#b3261e') }}; padding: 2pt 4pt; text-indent: 0 !important; font-family: "{{ auszeichnungsschrift }}"; font-size: 0.8em; }
+em { font-style: italic; } strong { font-weight: 700; }
+
+{% if satz.initial %}
+.text .initial { float: left; font-size: {{ (lh * 2.62) | round(1) }}pt; line-height: {{ (lh * 2) | round(1) }}pt;
+  margin: {{ (lh * 0.08) | round(2) }}pt 0.07em 0 -0.04em; color: var(--akzent); font-weight: 400; font-variant-numeric: lining-nums; }
+.text .kapitaelchen { text-transform: uppercase; font-size: 0.8em; letter-spacing: 0.08em; }
+{% endif %}
+
+/* ----------------------------------------------------------------- Bilder */
+figure.bild { margin: {{ lh }}pt 0; text-align: center; break-inside: avoid; }
+figure.bild img { max-width: 100%; max-height: {{ (spiegel.hoehe * 0.45) | round(0) }}mm; object-fit: contain; }
+figure.bild figcaption { font-size: 0.82em; line-height: 1.35; font-style: italic; color: var(--leise); margin-top: {{ (lh * 0.4) | round(2) }}pt; text-align: center; }
+{# Neben dem Bild bleiben mindestens rund 36 Zeichen je Zeile, sonst reisst der
+   Blocksatz auf; das Bild nimmt dafuer zwischen einem Drittel und 45 % der Breite. #}
+{% set seitenbild = [[spiegel.textbreite - 4 - satz.grad * 0.3528 * 0.5 * 36, spiegel.textbreite * 0.45] | min, spiegel.textbreite * 0.33] | max %}
+figure.lage-seite { float: right; width: {{ seitenbild | round(1) }}mm; margin: 0 0 {{ lh * 0.5 }}pt 1em; }
+/* Ganzseitige Bilder stehen auf einer eigenen Seite, senkrecht mittig und ohne
+   Kolumnentitel und Seitenzahl (tote Kolumne), wie es im Buch ueblich ist. */
+figure.lage-ganzseitig { page: bildseite; break-before: page; break-after: page; margin: 0;
+  display: flex; flex-direction: column; justify-content: center; align-items: center;
+  height: {{ (spiegel.hoehe - spiegel.kopf - spiegel.fuss - 1) | round(1) }}mm; }
+figure.lage-ganzseitig img { max-height: {{ (spiegel.hoehe - spiegel.kopf - spiegel.fuss - 14) | round(0) }}mm; max-width: 100%; }
+
+/* ------------------------------------------------------------ Zeitleiste */
+.zeitleiste { margin-top: {{ lh * 2 }}pt; }
+/* Einfacher Blocksatz statt Raster: Ueber Seitengrenzen hinweg setzt die
+   Satzmaschine im Raster keine Bilder neben dem Text und keine ganzseitigen
+   Bilder. Das Datum steht in einer eigenen Spalte links von der Linie. */
+.eintrag { position: relative; padding-left: 28mm; }
+.eintrag-datum { position: absolute; left: 0; top: 0; width: 23mm;
+  font-family: "{{ auszeichnungsschrift }}"; font-weight: 600; font-size: 0.78em; line-height: {{ lh }}pt;
+  color: var(--akzent); text-align: right; font-variant-numeric: lining-nums tabular-nums; padding-top: 0.5pt; hyphens: manual; }
+.eintrag-koerper { border-left: 0.6pt solid var(--akzent); padding: 0 0 {{ lh }}pt 5mm; position: relative; }
+.eintrag-koerper::before { content: ""; position: absolute; left: -2.3pt; top: {{ (lh * 0.32) | round(2) }}pt; width: 4pt; height: 4pt;
+  border-radius: 50%; background: {{ farbe('#ffffff') }}; border: 0.8pt solid var(--akzent); }
+.eintrag.hervor .eintrag-koerper::before { background: var(--akzent); width: 6pt; height: 6pt; left: -3.3pt; }
+.eintrag-kategorie { font-family: "{{ auszeichnungsschrift }}"; font-size: 0.68em; letter-spacing: 0.08em; text-transform: uppercase; color: var(--leise); margin: 0; }
+.eintrag-titel { font-size: 1.05em; font-weight: 600; line-height: {{ lh }}pt; margin: 0; break-after: avoid; string-set: kolumne attr(data-kolumne); bookmark-level: 1; }
+.eintrag.hervor .eintrag-titel { font-size: 1.2em; }
+.eintrag .text p { text-align: left; }
+.eintrag figure.bild { text-align: left; }
+.eintrag figure.bild figcaption { text-align: left; }
+.eintrag-datum, .eintrag-kategorie, .eintrag-titel { break-after: avoid; }
+.zl-spalten .eintrag { padding-left: 0; }
+.zl-spalten .eintrag-datum { position: static; width: auto; text-align: left; border-top: 0.6pt solid var(--akzent); padding-top: {{ (lh * 0.3) | round(2) }}pt; margin-top: {{ lh }}pt; }
+.zl-spalten .eintrag-koerper { border: none; padding-left: 0; }
+.zl-spalten .eintrag-koerper::before { display: none; }
+{# Neben der Linie ist die Spalte schmaler: Ein Bild steht nur daneben, wenn
+   dem Text genug Breite bleibt, sonst ueber dem Text. #}
+{% set spalte = spiegel.textbreite - 28 %}
+{% set rest = spalte - 4 - satz.grad * 0.3528 * 0.5 * 36 %}
+{% if rest >= spalte * 0.33 %}
+.zl-linie figure.lage-seite { width: {{ [rest, spalte * 0.45] | min | round(1) }}mm; }
+{% else %}
+.zl-linie figure.lage-seite { float: none; width: auto; margin: {{ lh }}pt 0; }
+{% endif %}
+
+/* ------------------------------------------------------ Bildschirm-PDF */
+{% if modus == 'bildschirm' %}
+a { color: inherit; }
+{% endif %}
+
+/* ---------------------------------------------- Band: Oberthemen-Seiten */
+.gruppe { page: titelei; break-before: {{ 'right' if druck else 'page' }}; break-after: page; text-align: center; padding-top: 30%; }
+.gruppe-nummer { font-size: 1.6em; color: var(--akzent); margin: 0 0 {{ lh }}pt; font-variant-numeric: lining-nums; letter-spacing: 0.1em; }
+.gruppe-titel { font-weight: 400; font-size: 1.7em; line-height: 1.2; margin: 0; bookmark-level: 1; hyphens: manual; }
+.typ-band .kapitel-titel { bookmark-level: 2; }
+.inhalt .toc-gruppe { margin-top: {{ lh * 0.8 }}pt; font-size: 0.8em; text-transform: uppercase; letter-spacing: 0.12em; color: var(--akzent); }
+.toc-nummer { display: inline-block; min-width: 2em; }
+.inhalt .toc-in-gruppe { padding-left: 2em; }
+.toc-zusatz { font-style: italic; color: var(--leise); font-size: 0.9em; }
+.kapitel-kicker { margin: 0 0 {{ (lh * 0.5) | round(2) }}pt; text-indent: 0; font-size: 0.7em; letter-spacing: 0.14em;
+  text-transform: uppercase; color: var(--akzent); font-variant-numeric: lining-nums; }
+.ht-spanne { margin: {{ lh }}pt 0 0; color: var(--akzent); letter-spacing: 0.08em; font-variant-numeric: lining-nums; }
+
+/* ------------------------------------------------- Tagebuch: Datumszeilen */
+.typ-tagebuch h4.zwischentitel { font-style: italic; font-weight: 400; font-size: 1em; text-transform: none; letter-spacing: 0; text-align: left;
+  margin: {{ (lh * 1.5 - 2) | round(2) }}pt 0 {{ (lh * 0.25) | round(2) }}pt; bookmark-level: none; color: var(--tinte); }
+/* 3pt Luft: sonst laeuft der Strich durch die Unterlaengen ("April", "Juni"). Sie fehlen oben, der Umfang bleibt. */
+.typ-tagebuch h4.zwischentitel::after { content: ""; display: block; width: 8mm; border-bottom: 0.5pt solid var(--akzent); margin-top: 3pt; }
+
+/* --------------------------------------------- Chronik: Kapitel mit Achse */
+.chronik-kapitel .kapitel-kopf { margin-top: {{ lh * 2 }}pt; }
+.zeitachse { position: relative; height: {{ (lh * 2.2) | round(2) }}pt; margin: 0 4mm {{ lh * 2 }}pt; border-bottom: 0.5pt solid {{ farbe('#8f8a83') }}; }
+.zeitachse .marke { position: absolute; bottom: -2pt; width: 3.5pt; height: 3.5pt; margin-left: -1.75pt; border-radius: 50%; background: {{ farbe('#8f8a83') }}; }
+.zeitachse .marke.aktuell { width: 7pt; height: 7pt; margin-left: -3.5pt; bottom: -3.75pt; background: var(--akzent); }
+.zeitachse .marke-text { position: absolute; bottom: 5pt; transform: translateX(-50%); font-family: "{{ auszeichnungsschrift }}";
+  font-size: 0.68em; line-height: 1; color: {{ farbe('#8f8a83') }}; white-space: nowrap; font-variant-numeric: lining-nums; }
+.zeitachse .marke-text.links { transform: none; }
+.zeitachse .marke-text.rechts { transform: translateX(-100%); }
+.zeitachse .marke-text.aktuell { color: var(--akzent); font-weight: 600; font-size: 0.8em; }
+.chronik-kapitel.hervor .kapitel-titel { font-size: 1.65em; }
+
+/* ----------------------------------------------------- Offene Bildplaetze */
+.bildplatz { border: 0.6pt dashed {{ farbe('#8f8a83') }}; background: {% if pdfx %}{{ farbe('#f4efe6') }}{% else %}repeating-linear-gradient(45deg, #f4efe6 0, #f4efe6 3pt, #ffffff 3pt, #ffffff 6pt){% endif %};
+  min-height: 35mm; display: flex; align-items: center; justify-content: center; padding: 4mm; }
+.bildplatz span { font-family: "{{ auszeichnungsschrift }}"; font-size: 0.75em; line-height: 1.35; color: {{ farbe('#6b635a') }}; font-style: italic; text-align: center; }
+.ht-bild.bildplatz { min-height: 55mm; }

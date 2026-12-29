@@ -1,0 +1,28 @@
+Druckreif-Sprachpaket
+=====================
+
+Dieses Paket enthält unverändert:
+
+* LanguageTool (https://languagetool.org, Quelltext: https://github.com/languagetool-org/languagetool)
+  mit den Sprachmodulen Deutsch und Englisch sowie den Modulen Spanisch,
+  Katalanisch und Portugiesisch, die der LanguageTool-Server beim Start
+  voraussetzt. Lizenz: GNU Lesser General Public License, Version 2.1 oder
+  später (LGPL-2.1-or-later).
+
+* Die Bibliotheken, die LanguageTool braucht (Ordner libs), so wie sie
+  Maven Central bereitstellt. Jede steht unter ihrer eigenen Lizenz,
+  überwiegend Apache-2.0, BSD, MIT, EPL oder LGPL. Ihre Lizenzdateien
+  liegen, wo vorhanden, in den jeweiligen .jar-Dateien (META-INF).
+  Die deutschen Wörterbücher (in language-de-*.jar, Ordner
+  org/languagetool/resource/de/hunspell) stehen unter GPLv2/GPLv3 – die
+  Lizenztexte liegen dort bei.
+
+* Eine mit jlink verkleinerte Java-Laufzeit aus Eclipse Temurin
+  (https://adoptium.net). Lizenz: GNU General Public License, Version 2,
+  mit Classpath Exception (Ordner laufzeit/legal, LIZENZ-Java.txt).
+
+Druckreif startet LanguageTool als eigenes Programm auf diesem Rechner
+(nur über 127.0.0.1 erreichbar) und schickt ihm die zu prüfenden Texte.
+Nichts davon verlässt den Rechner.
+
+Gebaut von .github/workflows/sprachpaket.yml aus sprachpaket/pom.xml.

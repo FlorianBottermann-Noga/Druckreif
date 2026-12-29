@@ -1,0 +1,11 @@
+FOGRA39L_coated.icc
+
+Farbprofil für den Offsetdruck auf gestrichenem Papier nach ISO 12647-2:2004
+(Charakterisierungsdaten FOGRA39L, entspricht praktisch „ISO Coated v2“,
+Gesamtfarbauftrag 300 %). Druckreif rechnet damit Farben und Bilder für das
+Druck-PDF und den Umschlag nach CMYK um und schreibt es als Ausgabebedingung
+(Output Intent) in die PDF/X-Datei.
+
+Herkunft: Projekt colord, Paket colord-data 1.4.7 (data/profiles/FOGRA39L_coated.icc).
+Copyright © 2012 Richard Hughes. Lizenz: CC0-1.0 (gemeinfrei).
+Im Profil selbst: „This profile is free of known copyright restrictions“.
