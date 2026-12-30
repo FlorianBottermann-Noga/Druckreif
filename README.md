@@ -135,6 +135,13 @@ ausdrückliche schriftliche Zusage ist kommerzielle Nutzung nicht erlaubt.
 Schriften, Trennmuster und mitgelieferte Bibliotheken haben eigene Lizenzen:
 [LIZENZEN-DRITTER.md](LIZENZEN-DRITTER.md).
 
+## Privates Projekt
+
+Druckreif ist ein rein privates Projekt von Florian Bottermann-Noga. Es ist
+außerhalb seiner Arbeitszeit und ausschließlich mit privaten Ressourcen
+entstanden und hat nichts mit seiner beruflichen Tätigkeit in der öffentlichen
+Verwaltung zu tun.
+
 ## Haftungsausschluss
 
 Florian Bottermann-Noga hat Druckreif nach bestem Wissen und Gewissen
@@ -184,6 +191,12 @@ the software, parts of its code or books made with it, requires prior written
 permission. The author is open to commercial use in principle, but asks to be
 contacted expressly beforehand and asked for consent: mail@bottermann-noga.com
 ([contact details](#kontakt)).
+
+### Private project
+
+Druckreif is a purely private project by Florian Bottermann-Noga. It was created
+outside his working hours, using private resources only, and has nothing to do
+with his professional work in public administration.
 
 ### Disclaimer
 
