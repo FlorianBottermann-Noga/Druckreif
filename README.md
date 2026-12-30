@@ -108,9 +108,12 @@ Quelltext ist offen einsehbar, aber nicht zur kommerziellen Nutzung freigegeben.
 Lizenztext und der Urheberhinweis dabeibleiben. Die Tabelle fasst nur zusammen;
 verbindlich ist der [Lizenztext](LICENSE).
 
-**Kommerzielle Nutzung anfragen:** Öffne ein
+**Kommerzielle Nutzung: bitte vorher fragen.** Florian Bottermann-Noga steht einer
+kommerziellen Nutzung grundsätzlich offen gegenüber, möchte aber vorher ausdrücklich
+kontaktiert und um Einwilligung gebeten werden. Öffne dafür ein
 [Issue](https://github.com/FlorianBottermann-Noga/Druckreif/issues/new?template=kommerzielle-nutzung.md)
-und beschreibe kurz, was du vorhast. Ohne ausdrückliche Zusage ist sie nicht erlaubt.
+und beschreibe kurz, was du vorhast. Dieser Hinweis ist noch keine Erlaubnis: Ohne
+ausdrückliche schriftliche Zusage ist kommerzielle Nutzung nicht erlaubt.
 
 Schriften, Trennmuster und mitgelieferte Bibliotheken haben eigene Lizenzen:
 [LIZENZEN-DRITTER.md](LIZENZEN-DRITTER.md).
@@ -132,4 +135,6 @@ Install it with the commands [above](#installieren). Druckreif is source-availab
 under the [PolyForm Noncommercial License 1.0.0](LICENSE): free for private,
 educational, charitable and government use. Commercial use, including selling
 the software, parts of its code or books made with it, requires prior written
-permission. Please [open an issue](https://github.com/FlorianBottermann-Noga/Druckreif/issues) to ask.
+permission. The author is open to commercial use in principle, but asks to be
+contacted expressly beforehand and asked for consent: please
+[open an issue](https://github.com/FlorianBottermann-Noga/Druckreif/issues/new?template=kommerzielle-nutzung.md).
