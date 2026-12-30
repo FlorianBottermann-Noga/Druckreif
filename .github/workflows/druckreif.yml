@@ -1,7 +1,8 @@
 name: Druckreif
 
 # Jeder Push wird zu einem geprueften Installer fuer Windows und einem fuer
-# Linux. Die Freigabe `entwicklung` holt sich das Programm von selbst.
+# Linux. Freigegeben wird nur, was auf `main` liegt: Die Freigabe `entwicklung`
+# holt sich jedes installierte Programm von selbst.
 #
 #  1. referenz (Linux)   Tests und Referenzsatz im Linux-Bild (Debian, Pango) -
 #                        der Satz, an dem sich jedes Programm messen muss.
@@ -14,7 +15,7 @@ name: Druckreif
 #                        Umgebungen abnehmen (linux/pruefen.py): installieren,
 #                        starten, Ausgaben, darueber installieren, Referenzsatz
 #                        Seite fuer Seite vergleichen, entfernen.
-#  4. freigabe           nur wenn alles gruen ist: Druckreif-Setup.exe,
+#  4. freigabe           nur auf main und wenn alles gruen ist: Druckreif-Setup.exe,
 #                        Druckreif-Setup.run, SHA256SUMS und stand.json (Pruef-
 #                        summen, Baunummer) unter der Marke `entwicklung`. Von dort
 #                        holen sie das Programm und installieren.ps1/.sh.
@@ -29,7 +30,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: druckreif-entwicklung
+  group: druckreif-entwicklung-${{ github.ref }}   # ein Zweig bricht keine Freigabe von main ab
   cancel-in-progress: true
 
 jobs:
@@ -77,11 +78,11 @@ jobs:
             'dpkg-query -W -f "\${Package} \${Version}\n" libpango-1.0-0 libharfbuzz0b libfontconfig1 fonts-dejavu-core libfreetype6 || true' \
             | tee "$RUNNER_TEMP/laufzeit/versionen-linux.txt"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: referenz-satz
           path: ${{ runner.temp }}/aus/satz
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: referenz-laufzeit
           path: ${{ runner.temp }}/laufzeit
@@ -103,7 +104,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: '3.12'
           cache: pip
@@ -111,17 +112,17 @@ jobs:
 
       - name: Pango aus MSYS2 (UCRT64)
         id: msys
-        uses: msys2/setup-msys2@v2
+        uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2.35.0
         with:
           msystem: UCRT64
           update: true
           install: mingw-w64-ucrt-x86_64-pango
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: referenz-satz
           path: build/referenz-linux
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: referenz-laufzeit
           path: build/laufzeit-referenz
@@ -338,7 +339,7 @@ jobs:
 
       - name: Protokolle
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: windows-pruefung
           path: |
@@ -351,7 +352,7 @@ jobs:
             build/*.json
 
       - name: Installer für die Freigabe
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: installer
           path: build/installer/Druckreif-Setup.exe
@@ -377,7 +378,7 @@ jobs:
           ls -l build/installer
           sha256sum build/installer/Druckreif-Setup.run
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: referenz-satz
           path: build/referenz-linux
@@ -406,7 +407,7 @@ jobs:
 
       - name: Protokolle
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: linux-pruefung
           path: |
@@ -415,7 +416,7 @@ jobs:
             build/abnahme/*/protokoll.txt
 
       - name: Installer für die Freigabe
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: installer-linux
           path: build/installer/Druckreif-Setup.run
@@ -427,17 +428,17 @@ jobs:
   freigabe:
     name: Freigabe „entwicklung“
     needs: [referenz, windows, linux]
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write   # nur dieser Schritt schreibt ins Repository
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: installer
           path: installer
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: installer-linux
           path: installer

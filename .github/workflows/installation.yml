@@ -12,6 +12,7 @@ on:
   push:
     branches: ['claude/**']
     paths: ['.github/workflows/installation.yml']
+  workflow_call:         # jede Woche aus wochenpruefung.yml
   workflow_dispatch:
 
 permissions: {}

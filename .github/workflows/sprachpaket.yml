@@ -8,7 +8,7 @@ name: Sprachpaket
 #  1. bauen (Windows und Linux)  Bibliotheken holen, Laufzeit bauen, mit
 #                       Druckreifs eigenem Modul starten und einen deutschen
 #                       und einen englischen Text pruefen, packen.
-#  2. freigabe          nur wenn beide gruen sind: Druckreif-Sprachpaket.zip
+#  2. freigabe          nur auf main und wenn beide gruen sind: Druckreif-Sprachpaket.zip
 #                       (Windows), Druckreif-Sprachpaket-Linux.zip und
 #                       sprachpaket.json unter der Marke `sprachpaket`.
 on:
@@ -24,7 +24,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: druckreif-sprachpaket
+  group: druckreif-sprachpaket-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -51,7 +51,7 @@ jobs:
           cache: maven
           cache-dependency-path: sprachpaket/pom.xml
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: '3.12'
           cache: pip
@@ -136,7 +136,7 @@ jobs:
           ls -l ausgabe
 
       - name: Paket ablegen
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: sprachpaket-${{ matrix.system }}
           path: ausgabe/
@@ -145,13 +145,13 @@ jobs:
   freigabe:
     name: Freigabe sprachpaket
     needs: bauen
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: write   # nur dieser Schritt schreibt ins Repository
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: sprachpaket-*
           merge-multiple: true

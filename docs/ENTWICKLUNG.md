@@ -29,8 +29,12 @@ Jeder Push nach `main` oder `claude/**` startet
 4. **Lizenzen:** Fehlt zu einem mitgelieferten Bestandteil der Lizenztext,
    bricht der Bau ab (`paket/lizenzen.py`, `linux/laufzeit.py`).
 
-Erst wenn alles stimmt, erscheint der Stand als Freigabe `entwicklung`. Von dort
-holen ihn die Installationsbefehle und die installierten Programme. Damit der
+Erst wenn alles stimmt und der Stand auf `main` liegt, erscheint er als Freigabe
+`entwicklung`. Von dort holen ihn die Installationsbefehle und die installierten
+Programme. Arbeitszweige werden genauso geprüft, aber nie ausgeliefert. Jede Woche
+sieht [`wochenpruefung.yml`](../.github/workflows/wochenpruefung.yml) nach, ob die
+Installation von außen noch klappt und ob in den Python-Paketen Lücken bekannt
+geworden sind; schlägt sie fehl, legt sie ein Issue an. Damit der
 Satz überall derselbe ist, bringt das Programm die Ersatzschriften und
 Fontconfig-Regeln des Linux-Bilds mit; installierte Schriften spielen keine Rolle.
 
