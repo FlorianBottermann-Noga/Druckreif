@@ -110,9 +110,9 @@ verbindlich ist der [Lizenztext](LICENSE).
 
 **Kommerzielle Nutzung: bitte vorher fragen.** Florian Bottermann-Noga steht einer
 kommerziellen Nutzung grundsätzlich offen gegenüber, möchte aber vorher ausdrücklich
-kontaktiert und um Einwilligung gebeten werden. Öffne dafür ein
-[Issue](https://github.com/FlorianBottermann-Noga/Druckreif/issues/new?template=kommerzielle-nutzung.md)
-und beschreibe kurz, was du vorhast. Dieser Hinweis ist noch keine Erlaubnis: Ohne
+kontaktiert und um Einwilligung gebeten werden: per E-Mail an [mail@bottermann-noga.com](mailto:mail@bottermann-noga.com)
+oder öffentlich als [Issue](https://github.com/FlorianBottermann-Noga/Druckreif/issues/new?template=kommerzielle-nutzung.md).
+Beschreibe kurz, was du vorhast. Dieser Hinweis ist noch keine Erlaubnis: Ohne
 ausdrückliche schriftliche Zusage ist kommerzielle Nutzung nicht erlaubt.
 
 Schriften, Trennmuster und mitgelieferte Bibliotheken haben eigene Lizenzen:
@@ -123,6 +123,16 @@ Schriften, Trennmuster und mitgelieferte Bibliotheken haben eigene Lizenzen:
 Fehler und Wünsche gern als [Issue](https://github.com/FlorianBottermann-Noga/Druckreif/issues).
 Bitte hänge keine unveröffentlichten Texte an, denn Issues sind öffentlich. Wie
 Druckreif aufgebaut ist und geprüft wird, steht in [docs/ENTWICKLUNG.md](docs/ENTWICKLUNG.md).
+
+## Kontakt
+
+Florian Bottermann-Noga<br>
+Im Hufschmied 8<br>
+45894 Gelsenkirchen<br>
+Nordrhein-Westfalen, Deutschland
+
+E-Mail: [mail@bottermann-noga.com](mailto:mail@bottermann-noga.com)<br>
+Website: [bottermann-noga.com](https://bottermann-noga.com)
 
 ## In English
 
@@ -136,5 +146,5 @@ under the [PolyForm Noncommercial License 1.0.0](LICENSE): free for private,
 educational, charitable and government use. Commercial use, including selling
 the software, parts of its code or books made with it, requires prior written
 permission. The author is open to commercial use in principle, but asks to be
-contacted expressly beforehand and asked for consent: please
-[open an issue](https://github.com/FlorianBottermann-Noga/Druckreif/issues/new?template=kommerzielle-nutzung.md).
+contacted expressly beforehand and asked for consent: mail@bottermann-noga.com
+([contact details](#kontakt)).

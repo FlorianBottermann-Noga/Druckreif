@@ -881,7 +881,7 @@ function ueberSeite() {
         null, h("p", { class: "einst-wert" }, h("code", {}, Z.vorgaben.stand && Z.vorgaben.stand !== "lokal" ? kurzStand(Z.vorgaben.stand) : "Entwicklung"))),
       einstZeile("Ohne KI, ohne Cloud", "Druckreif enthält keine KI und schickt deine Werke nirgendwohin."
         + (programm ? " Ins Netz geht es nur, um von GitHub neue Stände und auf Wunsch das Sprachpaket zu holen." : "")),
-      einstZeile("Lizenz", "Frei für private und andere nicht kommerzielle Nutzung, für gemeinnützige Organisationen, Bildung und Behörden. Für kommerzielle Nutzung – auch für Bücher, die du verkaufen willst – brauchst du vorher eine Erlaubnis. Es gilt die PolyForm Noncommercial License 1.0.0.",
+      einstZeile("Lizenz", "Frei für private und andere nicht kommerzielle Nutzung, für gemeinnützige Organisationen, Bildung und Behörden. Für kommerzielle Nutzung – auch für Bücher, die du verkaufen willst – brauchst du vorher eine Erlaubnis. Anfragen an mail@bottermann-noga.com. Es gilt die PolyForm Noncommercial License 1.0.0.",
         h("a", { class: "knopf klein", href: `${Z.vorgaben.seite}#lizenz`, target: "_blank", rel: "noopener" }, "Mehr dazu auf GitHub")),
       einstZeile("Satz und Schriften", "Gesetzt mit WeasyPrint, Pango und HarfBuzz, getrennt mit den Trennmustern der Deutschsprachigen Trennmustermannschaft. Die Buchschriften stehen unter der SIL Open Font License."
         + (programm ? " Alle Lizenztexte liegen dem Programm bei." : ""),
