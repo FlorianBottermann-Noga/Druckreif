@@ -1,16 +1,94 @@
 # Handbuch
 
-Druckreif macht aus einem fertigen Entwurf (Kurzgeschichte, Kurzgeschichtenband,
-Chronik, Tagebuchnovelle) ein sauber gesetztes Buch: für den Druck, als E-Book
-und als Lese-Webseite. Installieren und Lizenz stehen im [README](../README.md),
+Druckreif macht aus einem fertigen Entwurf (Kurzgeschichte, Kurzgeschichtenband
+oder Roman, Chronik, Tagebuchnovelle) ein sauber gesetztes Buch: für den Druck,
+als E-Book und als Lese-Webseite. Der Entwurf kann einfach ein Word-Dokument sein. Installieren und Lizenz stehen im [README](../README.md),
 der Aufbau des Programms in [ENTWICKLUNG.md](ENTWICKLUNG.md).
 
+- [Vom Word-Dokument zum Buch](#vom-word-dokument-zum-buch)
 - [Was Druckreif übernimmt](#was-druckreif-übernimmt)
 - [Die Oberfläche](#die-oberfläche)
 - [Arbeiten mit Druckreif](#arbeiten-mit-druckreif)
 - [Installieren, aktualisieren, umziehen](#installieren-aktualisieren-umziehen)
 - [Texte aus dem Digitalen Zwilling](#texte-aus-dem-digitalen-zwilling)
 - [Sicherheit](#sicherheit)
+
+## Vom Word-Dokument zum Buch
+
+**In Kürze:** Gib in Word dem Buchtitel die Formatvorlage „Titel“ und jedem
+Kapitel „Überschrift 1“. In Druckreif: *Neues Werk*, Dokument öffnen oder
+hineinziehen, nachsehen, was erkannt wurde, *Übernehmen*.
+
+Die Formatvorlagen stehen in Word auf der Registerkarte *Start*. Wie groß oder
+bunt die Überschriften im Dokument aussehen, ist gleich: Druckreif übernimmt
+den Aufbau, nicht das Aussehen. Schrift, Ränder und Seitenzahlen setzt es neu.
+
+Am leichtesten geht es mit einem **Musterdokument**: Im Dialog „Neues Werk“
+gibt es für jede Werkart eines zum Herunterladen. Du ersetzt den Text durch
+deinen und öffnest die Datei wieder in Druckreif.
+
+### Was woran erkannt wird
+
+| In Word | In Druckreif |
+|---|---|
+| Formatvorlage „Titel“, „Untertitel“ | Titel und Untertitel des Buchs |
+| darunter „von Vorname Nachname“, „Roman“, „Für …“ | Autor, Gattung, Widmung |
+| Überschrift 1 | ein Kapitel (in der Chronik ein Eintrag) |
+| Überschrift 1 nur als „Teil I“, darunter Überschrift 2 mit Text | Oberthema und seine Kapitel |
+| Überschriften darunter | Zwischentitel im Kapitel |
+| Überschrift „Vorwort“, „Nachwort“, „Danksagung“ | eigene Seite vor oder nach dem Hauptteil |
+| Überschrift „Widmung“, „Impressum“, „Klappentext“, „Über die Autorin“ | das Feld in Druckreif, das dafür da ist |
+| Inhaltsverzeichnis | entfällt, Druckreif setzt es selbst mit den richtigen Seitenzahlen |
+| kursiv, fett | kursiv, fett |
+| `* * *` oder eine Linie zwischen zwei Absätzen | Szenenwechsel |
+| Formatvorlage „Zitat“ | eingerücktes Zitat |
+| Bild gleich unter der Kapitelüberschrift | Bild am Kapitelanfang |
+| Bild mitten im Text | Bild an dieser Stelle |
+| Bild auf der Titelseite | Titelbild für Umschlag und E-Book |
+| Beschriftung unter dem Bild | Bildunterschrift |
+| Fußnoten und Endnoten | „Anmerkungen“ am Ende ihres Kapitels |
+
+Steht im Dokument kein Titel, nimmt Druckreif die einzige oberste Überschrift,
+sonst die erste kurze Zeile, sonst den Dateinamen.
+
+### Welches Buch daraus wird
+
+| Die Kapitelüberschriften lauten … | Werkart |
+|---|---|
+| „1903 – Der Bahnhof“, „Oktober 1921: Die Brücke“, „1961–1964“ | **Chronik** mit Zeitleiste |
+| „3. März 2031“, „Montag, 4. März“ | **Tagebuch** |
+| „Die Schleuse“, „Kapitel 2“, „Der Kiosk“ | **Kurzgeschichtenband / Roman** |
+| gar nicht vorhanden, oder nur „1“, „2“, „3“ | **Kurzgeschichte** |
+
+Eine Chronik darf auch zwei Ebenen haben (Überschrift 1 „1903“, Überschrift 2
+„3. Mai – Der Bahnhof“) oder aus einer Tabelle mit Datum und Ereignis bestehen.
+
+Vor dem Übernehmen zeigt Druckreif Titel, Werkart, jedes Kapitel mit seiner
+Länge und was dir auffallen sollte. Stimmt etwas nicht, wählst du dort die
+**Werkart** oder die Überschrift, mit der **ein Kapitel beginnt**. Alles
+andere lässt sich danach im Werk ändern; das Word-Dokument bleibt, wie es ist.
+
+### Gut zu wissen
+
+* **Format.** Druckreif liest `.docx`, wie Word, LibreOffice und Google Docs es
+  speichern. Das alte Format `.doc` und Dokumente mit Passwort speicherst du
+  vorher neu, ein PDF geht nicht.
+* **Ohne Formatvorlagen** geht es oft auch: Dann gelten kurze Zeilen, die fett
+  oder größer gesetzt sind, als Überschriften. Druckreif sagt dazu, dass es
+  geraten hat.
+* **Bilder** verkleinert Word beim Speichern gern. Für den Druck brauchst du
+  300 dpi: Schalte in Word unter *Datei › Optionen › Erweitert › Bildgröße
+  und -qualität* die Option *Bilder nicht in Datei komprimieren* ein, bevor du
+  sie einfügst. Oder tausche das Bild in Druckreif gegen das Original.
+* **Änderungen nachverfolgen:** Druckreif nimmt den Text, als wären alle
+  Änderungen angenommen. Kommentare bleiben weg.
+* **Tabellen** werden zu Textzeilen, denn Druckreif setzt Erzähltexte. Auch
+  Spalten, Textfarben und Formeln gibt es nicht.
+* **Mehrere Dokumente** auf einmal: Jedes wird ein eigenes Werk. Soll ein
+  Dokument in ein vorhandenes Werk, öffne es dort mit *Text anhängen…* unten im
+  Navigator.
+* **Kopieren und Einfügen** aus Word geht ebenso. Fußnoten und Bilder kommen
+  nur mit, wenn du das Dokument öffnest.
 
 ## Was Druckreif übernimmt
 
@@ -55,9 +133,9 @@ Reedsy Studio). Die Grundsätze stehen in [GESTALTUNG.md](GESTALTUNG.md).
   In schmalen Fenstern klappt sie über den Inhalt.
 * **Werke.** *Alle Werke* und jedes Projekt zeigen die Werke als
   Buchumschläge: mit Titelbild oder als typografischer Umschlag in Format
-  und Akzentfarbe des Werks. **Neues Werk** bietet zwei gleichwertige Wege:
-  *leer beginnen* mit einer der vier Werkarten oder *Text übernehmen* (aus
-  dem Digitalen Zwilling, einem Chat oder einer Datei); gibt es Projekte,
+  und Akzentfarbe des Werks. **Neues Werk** bietet zwei Wege: *Text
+  übernehmen* (ein Word-Dokument oder eine andere Datei öffnen, hineinziehen
+  oder Text einfügen) oder *leer beginnen* mit einer der vier Werkarten; gibt es Projekte,
   wählt man gleich eines (auf einer Projektseite ist es vorgewählt).
 * **Einstellungen** (Zahnrad unten links): eine Seite mit Bereichen –
   *Aktualisierung*, *Rechtschreibung*, *Ordner und Daten*, *Heimnetz* und
@@ -85,12 +163,11 @@ Reedsy Studio). Die Grundsätze stehen in [GESTALTUNG.md](GESTALTUNG.md).
 
 ## Arbeiten mit Druckreif
 
-* **Text übernehmen.** Unter *Neues Werk* einen Text einfügen oder eine Datei
-  öffnen: einfacher Text, Markdown, HTML oder ein gesichertes Werk. Steht dort
-  „automatisch erkennen“, bestimmt Druckreif die Werkart von Text und Markdown
-  selbst: Überschriften mit Jahreszahl ergeben eine Chronik, Datumszeilen ein
-  Tagebuch, mehrere Überschriften einen Band, sonst eine Kurzgeschichte. Ein
-  Bild gleich unter einer Überschrift (`![Bildidee](bild.jpg)`) wird der
+* **Text übernehmen.** Unter *Neues Werk* ein
+  [Word-Dokument](#vom-word-dokument-zum-buch), einfachen Text, Markdown, HTML
+  oder ein gesichertes Werk öffnen, oder Text einfügen. Druckreif bestimmt die
+  Werkart aus den Überschriften; du kannst sie auch selbst wählen. In Markdown
+  wird ein Bild gleich unter einer Überschrift (`![Bildidee](bild.jpg)`) der
   Bildplatz des Kapitels, der Text in den Klammern seine Bildidee.
 * **Werk sichern** (unter „Exportieren“) legt Text, Einstellungen und alle
   Bilder in eine Datei (`.druckreif.zip`). „Datei öffnen…“ im Dialog „Neues
@@ -133,6 +210,8 @@ Reedsy Studio). Die Grundsätze stehen in [GESTALTUNG.md](GESTALTUNG.md).
   Zeile („geöff-/net.“) vermeidet Druckreif, auch wenn eine andere Zeile
   dafür ein wenig lockerer wird. Zeilen neben einem Initial oder
   Bild bleiben dabei, wie sie sind.
+  Das Initial reicht über zwei Zeilen: oben bündig mit den Kapitälchen, unten
+  auf der Grundlinie, berechnet aus den Maßen der gewählten Schrift.
   Bleibt trotzdem eine sehr lockere Zeile (Wortabstand um mehr als ½ Geviert
   gedehnt), gleicht Druckreif sie aus, wie es ein Setzer täte: Der Absatz wird um eine
   Spur enger oder weiter gesetzt (höchstens 0,04 Geviert Wortabstand, 0,01 Geviert Laufweite), und
@@ -320,7 +399,7 @@ Jede Buchvorlage hat in Druckreif ihr Gegenstück:
 | Zwilling (Projekt anlegen) | Druckreif (Werkart) | Gattung auf der Titelseite |
 |---|---|---|
 | Chronik | Chronik | – (stattdessen die Zeitspanne) |
-| Kurzgeschichtenband | Kurzgeschichtenband | Kurzgeschichten |
+| Kurzgeschichtenband | Kurzgeschichtenband / Roman | Kurzgeschichten |
 | Tagebuchnovelle | Tagebuch | Novelle |
 | Kurzgeschichte | Kurzgeschichte | Kurzgeschichte |
 

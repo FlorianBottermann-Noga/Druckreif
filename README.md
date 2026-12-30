@@ -3,7 +3,7 @@
 </p>
 <h1 align="center">Druckreif</h1>
 <p align="center">
-  Aus einem fertigen Text ein sauber gesetztes Buch machen: für den Druck, als E-Book und als Lese-Webseite.<br>
+  Aus einem Word-Dokument ein sauber gesetztes Buch machen: für den Druck, als E-Book und als Lese-Webseite.<br>
   Ein Programm für Windows und Linux. Läuft auf dem eigenen Rechner, ohne Cloud, ohne Konto, ohne KI.
 </p>
 <p align="center">
@@ -60,12 +60,29 @@ aktualisiert ebenfalls.
 **Entfernen:** unter Windows über *Einstellungen › Apps*, unter Linux mit
 `sh ~/.local/share/druckreif/programm/deinstallieren.sh`. Deine Werke bleiben dabei erhalten.
 
+## Vom Word-Dokument zum Buch
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/bilder/word-dunkel.webp">
+  <img src="docs/bilder/word-hell.webp" alt="Druckreif zeigt, was es in einem Word-Dokument erkannt hat: Titel, Autorin, Werkart, Kapitel und Bilder">
+</picture>
+
+1. Gib in Word dem Buchtitel die Formatvorlage „Titel“ und jedem Kapitel „Überschrift 1“.
+2. Öffne das Dokument in Druckreif oder zieh es ins Fenster.
+3. Sieh nach, was Druckreif erkannt hat, und klicke auf *Übernehmen*.
+
+Druckreif erkennt am Aufbau, was es ist: eine einzelne Geschichte, ein Roman oder Kurzgeschichtenband, eine Chronik
+mit Zeitleiste oder ein Tagebuch. Bilder, Fußnoten, Kursives, Widmung, Vor- und Nachwort kommen mit. Es geht auch mit
+Dokumenten aus LibreOffice und Google Docs, wenn sie als `.docx` gespeichert sind. Für jede Werkart gibt es in Druckreif
+ein Musterdokument zum Überschreiben. [Alle Regeln stehen im Handbuch.](docs/HANDBUCH.md#vom-word-dokument-zum-buch)
+
 ## Was Druckreif kann
 
 ![Zwei aufgeschlagene Bücher, mit Druckreif gesetzt: ein Kurzgeschichtenband und eine Chronik mit Zeitleiste](docs/bilder/seiten.webp)
 
-- **Vier Werkarten:** Kurzgeschichte, Kurzgeschichtenband, Chronik mit Zeitleiste und Tagebuchnovelle.
-- **Text übernehmen:** aus Word, dem Browser oder einem Chat einfügen, oder eine Text- oder Markdown-Datei öffnen.
+- **Vier Werkarten:** Kurzgeschichte, Kurzgeschichtenband oder Roman, Chronik mit Zeitleiste und Tagebuchnovelle.
+- **Text übernehmen:** ein Word-Dokument, eine Text-, Markdown- oder HTML-Datei öffnen, oder Text aus Word, dem
+  Browser oder einem Chat einfügen.
 - **Satz wie im Buch:** Blocksatz mit gleichmäßigen Wortabständen über den ganzen Absatz, deutsche Silbentrennung
   und Anführungszeichen, Initialen, Kolumnentitel, Inhaltsverzeichnis, Titelei und Impressum.
 - **Gestaltung:** sieben Buchformate, fünf Buchschriften, drei Stile. Die Vorschau zeigt die echte Buchseite.
@@ -136,8 +153,9 @@ Website: [bottermann-noga.com](https://bottermann-noga.com)
 
 ## In English
 
-Druckreif ("ready for print") turns a finished manuscript into a properly
-typeset book: print PDF (PDF/X), cover, EPUB 3 and a reading web page. It runs
+Druckreif ("ready for print") turns a Word document with heading styles into a
+properly typeset book: print PDF (PDF/X), cover, EPUB 3 and a reading web page.
+It recognises the title, chapters, images and footnotes automatically. It runs
 locally on Windows and Linux, without cloud, account or AI. The interface and
 the manual are in German, and the typography follows German conventions.
 

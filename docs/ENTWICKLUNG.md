@@ -52,6 +52,9 @@ druckreif/aktualisierung.py neue Fassung von GitHub holen
 druckreif/referenz.py       Referenzsatz und Satzvergleich
 druckreif/app.py            Webserver (Flask + waitress), Schnittstelle /api
 druckreif/modell.py         Werkarten, Formate, Schriften, Datenmodell, Datumsordnung
+druckreif/word.py           Word-Dokumente (.docx) lesen: Absätze, Überschriften, Bilder, Fußnoten
+druckreif/gliederung.py     aus einem gegliederten Dokument ein Werk machen (Titel, Kapitel, Werkart)
+druckreif/muster.py         Musterdokumente für Word, zugleich Testdaten
 druckreif/einlesen.py       HTML, Datensicherung des Digitalen Zwillings, Text/Markdown
 druckreif/auszeichnung.py   einfache Schreibweise -> HTML
 druckreif/satz.py           Satz mit WeasyPrint (CSS Paged Media)

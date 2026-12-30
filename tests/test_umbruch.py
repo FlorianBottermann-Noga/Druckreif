@@ -191,3 +191,52 @@ def test_absatz_endet_moeglichst_nicht_mit_einer_silbe():
 
 def test_trennregel_wie_im_uebrigen_satz():
     assert umbruch.HOECHSTENS_TRENNUNGEN == satz.TRENNUNGEN_HINTEREINANDER
+
+
+# ---------------------------------------------------------------- Initial
+
+def _initialzeilen(anfang: str, schrift: str = "sourceserif") -> tuple[float, list[float], int]:
+    """(Grundlinienabstand, Einzug der ersten vier Zeilen, Zahl der Zeilen) des ersten Absatzes."""
+
+    werk = modell.neues_werk("kurzgeschichte", "Das Initial")
+    werk["teile"][0]["text"] = anfang + " ".join(SAETZE)
+    werk["satz"].update(initial=True, schrift=schrift)
+    zeilen = next(iter(umbruch._absatzzeilen(satz.seiten(speicher.speichere(modell.normalisiere(werk)), "druck")).values()))
+    abstaende = {round(b[0].position_y - a[0].position_y, 1) for a, b in zip(zeilen[:5], zeilen[1:5])}
+    assert len(abstaende) == 1, f"ungleiche Zeilenabstände neben dem Initial: {abstaende}"
+    return abstaende.pop(), [round(z.position_x - x, 1) for z, _, x in zeilen[:4]], len(zeilen)
+
+
+@pytest.mark.parametrize("schrift", list(modell.SCHRIFTEN))
+def test_initial_zwei_zeilen(schrift):
+    """Neben dem Initial stehen genau zwei Zeilen, bei Buchstaben mit Unterlänge drei."""
+
+    _, einzug, _ = _initialzeilen("Am Morgen stand das Wasser still. ", schrift)
+    assert einzug[0] == einzug[1] > 10 and einzug[2:] == [0, 0]
+    _, einzug, _ = _initialzeilen("Quer über den Hof lief eine Spur. ", schrift)
+    assert einzug[0] == einzug[1] == einzug[2] > 10 and einzug[3] == 0
+
+
+def test_initial_viele_kurze_woerter():
+    """Ohne Trennstelle in Reichweite rutschte der Text unter das Initial (Leerraum daneben)."""
+
+    _, einzug, _ = _initialzeilen("Der Wind kam von Westen und trug den Geruch von Tang über den Deich, bis in die Küche der alten Mühle. ")
+    assert einzug[0] == einzug[1] > 10 and einzug[2] == 0
+    _, einzug, _ = _initialzeilen("Er war da und sie war da und wir alle, wie wir da so am Rand vom Moor im Gras und im Wind und am Bach und in der "
+                                  "Nacht und so nah am Tor und am Zaun, wir sah'n es. ")
+    assert einzug[0] == einzug[1] > 10 and einzug[2] == 0
+
+
+def test_initial_auf_der_grundlinie():
+    """Oben mit den Kapitälchen bündig, unten auf der Grundlinie der zweiten Zeile."""
+
+    for schrift in modell.SCHRIFTEN:
+        satzwerte = {**modell.SATZ_VORGABE, "schrift": schrift}
+        masse, (ober, unter, versal) = satz.initialmasse(satzwerte), satz._schriftmasse(schrift)
+        grad, zeile = satzwerte["grad"], satzwerte["grad"] * satzwerte["durchschuss"]
+
+        def grundlinie(kasten, groesse):
+            return kasten / 2 + (ober - unter) / 2 * groesse
+        unten = masse["oben"] + grundlinie(masse["zeile"], masse["groesse"])
+        assert unten == pytest.approx(zeile + grundlinie(zeile, grad), abs=0.02)
+        assert unten - versal * masse["groesse"] == pytest.approx(grundlinie(zeile, grad) - versal * satz.KAPITAELCHEN * grad, abs=0.02)

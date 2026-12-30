@@ -407,6 +407,108 @@ def aus_html(html: str, typ_vorgabe: str | None = None) -> dict:
     return modell.normalisiere(werk)
 
 
+# Aus Word, LibreOffice, Google Docs oder dem Netz eingefuegt: Hier gelten
+# dieselben Regeln wie fuer Word-Dateien (gliederung.py).
+
+def bloecke_aus_html(wurzel: Knoten) -> list[dict]:
+    """HTML ohne Bausteine des Zwillings als Bloecke, wie word.lies sie liefert.
+    ``data-w`` setzt die Oberflaeche aus Words Formatvorlagen („MsoTitle“ -> titel)."""
+
+    bloecke: list[dict] = []
+
+    def absatz(knoten, art="absatz", vorn="") -> None:
+        text = _absatz(knoten)
+        if not text:
+            return
+        klar = "\n".join(re.sub(r"[ \t\r]+", " ", z).strip() for z in _klartext(knoten).split("\n") if z.strip()) if art == "h" else text
+        if art == "absatz" and re.fullmatch(r"[\s*∗#~•·⁂❦–—_-]{1,20}", text):
+            bloecke.append({"art": "szene"})
+            return
+        kinder = [k for k in knoten.kinder if not isinstance(k, str) or k.strip()]
+        fett = bool(kinder) and all(isinstance(k, Knoten) and k.tag in ("b", "strong") for k in kinder)
+        bloecke.append({"art": art, "text": klar if art in ("h", "titel", "untertitel") else vorn + text,
+                        "klar": vorn + re.sub(r"\*+", "", text), "liste": bool(vorn), "groesse": 20, "fett": fett})
+
+    def gehe(knoten: Knoten) -> None:
+        lauf: list = []
+
+        def lauf_schliessen():
+            if lauf:
+                huelle = Knoten("p")
+                huelle.kinder = list(lauf)
+                lauf.clear()
+                absatz(huelle)
+
+        for kind in knoten.kinder:
+            if isinstance(kind, str) or kind.tag in _INLINE:
+                lauf.append(kind)
+                continue
+            lauf_schliessen()
+            tag, rolle = kind.tag, kind.attrs.get("data-w", "")
+            if re.fullmatch(r"h[1-6]", tag):
+                if _zeile(kind):
+                    zeilen = [re.sub(r"\s+", " ", z).strip() for z in _klartext(kind).split("\n")]
+                    # Ein Umbruch im Quelltext ist keiner in der Ueberschrift, nur <br> zaehlt.
+                    text = "\n".join(z for z in zeilen if z) if kind.erstes(lambda k: k.tag == "br") is not None else _zeile(kind)
+                    bloecke.append({"art": "h", "stufe": int(tag[1]), "text": text, "nummer": ""})
+            elif tag == "p" and rolle in ("titel", "untertitel"):
+                if _zeile(kind):
+                    bloecke.append({"art": rolle, "text": _zeile(kind)})
+            elif tag == "p":
+                absatz(kind, rolle if rolle in ("zitat", "beschriftung") else "absatz")
+            elif tag == "blockquote":
+                for k in [k for k in kind.elemente() if k.tag not in _INLINE] or [kind]:
+                    absatz(k, "zitat")
+            elif tag in ("ul", "ol"):
+                for nummer, li in enumerate((k for k in kind.elemente() if k.tag == "li"), start=1):
+                    absatz(li, vorn=f"{nummer}. " if tag == "ol" else "• ")
+            elif tag == "table":
+                zeilen = []
+                for tr in kind.suche(lambda k: k.tag == "tr"):
+                    zellen = [_absatz(z).replace("\n", " ") for z in tr.elemente() if z.tag in ("td", "th")]
+                    zeilen.append([[{"art": "absatz", "text": z, "klar": re.sub(r"\*+", "", z), "fett": False, "groesse": 20}] if z else []
+                                   for z in zellen])
+                zeilen = [z for z in zeilen if any(z)]
+                if zeilen and max(map(len, zeilen)) == 1:
+                    bloecke.extend(b for z in zeilen for b in z[0])
+                elif zeilen:
+                    bloecke.append({"art": "tabelle", "zeilen": zeilen})
+            elif tag == "hr":
+                bloecke.append({"art": "szene"})
+            elif tag == "pre":
+                for block in re.split(r"\n\s*\n", _klartext(kind)):
+                    if block.strip():
+                        text = block.strip("\n")
+                        bloecke.append({"art": "absatz", "text": text, "klar": text, "fett": False, "groesse": 20})
+            else:
+                gehe(kind)
+        lauf_schliessen()
+
+    gehe(wurzel)
+    return bloecke
+
+
+def bloecke_aus_markdown(text: str) -> list[dict]:
+    """Markdown als Bloecke - fuer Dateien, in denen „# “ die Kapitel sind."""
+
+    from . import auszeichnung
+
+    ergebnis = []
+    for b in auszeichnung.bloecke(re.sub(r"(?m)^#{4,}\s", "### ", text)):
+        art = b["art"]
+        if art == "titel":
+            ergebnis.append({"art": "h", "stufe": b["stufe"], "text": b["text"], "nummer": ""})
+        elif art == "bild":
+            ergebnis.append({"art": "bild", "datei": b["datei"].rsplit("/", 1)[-1], "alt": b["unterschrift"], "unterschrift": ""})
+        elif art == "szene":
+            ergebnis.append({"art": "szene"})
+        else:
+            zeilen = "\n".join(b["zeilen"])
+            ergebnis.append({"art": art, "text": zeilen, "klar": re.sub(r"\*+", "", zeilen), "fett": False, "groesse": 20,
+                             "liste": bool(re.match(r"(?:[•*+-]|\d+\.)\s", zeilen))})
+    return ergebnis
+
+
 # ------------------------------------------------------------- 2. JSON
 
 _GENRE = {"chronik": "chronik", "kurzgeschichten": "band", "tagebuch": "tagebuch", "kurzgeschichte": "kurzgeschichte"}
@@ -561,6 +663,11 @@ def _jahr_aus(text: str) -> str:
 
 
 def _datum_und_titel(zeile: str) -> tuple[str, str]:
+    from .gliederung import datum_am_anfang
+
+    datum, rest = datum_am_anfang(zeile)
+    if datum:
+        return datum, rest
     treffer = _JAHR.match(zeile.strip())
     if not treffer or not treffer.group(0).strip():
         return "", zeile
@@ -656,16 +763,26 @@ def _textmenge(werk: dict) -> int:
 
 
 def erkenne_und_lies(inhalt: str, typ: str | None = None, html: str | None = None,
-                     dateien: list[str] | None = None) -> list[dict]:
+                     dateien: list[str] | None = None, anhaengen: bool = False) -> list[dict]:
     """Nimmt, was eingefügt oder hochgeladen wurde, und liefert Werke.
+
+    ``anhaengen``: Der Text kommt in ein bestehendes Werk - alles muss in
+    Kapiteln stehen, auch was sonst Vorbemerkung oder Nachwort wäre.
 
     ``dateien``: mehrere JSON-Dateien auf einmal - die Teile einer
     Sicherung, die der Zwilling in Google Drive in Stuecken ablegt."""
 
     if dateien:
         return aus_json([d.strip() for d in dateien])
+    from . import gliederung
+
     if html and "<" in html:
-        werk = aus_html(html, typ)
+        wurzel = _baum(html)
+        if (wurzel.erstes(lambda k: k.b() != "") is None
+                and wurzel.erstes(lambda k: re.fullmatch(r"h[1-6]", k.tag) or k.attrs.get("data-w") == "titel") is not None):
+            werk = gliederung.baue({"bloecke": bloecke_aus_html(wurzel)}, typ, anhaengen=anhaengen)[0]
+        else:
+            werk = aus_html(html, typ)
         roh = (inhalt or "").strip()
         if roh and _textmenge(werk) < 0.25 * len(re.sub(r"\s+", "", roh)):
             return [aus_text(roh, typ or _typ_aus_text(roh))]
@@ -674,5 +791,7 @@ def erkenne_und_lies(inhalt: str, typ: str | None = None, html: str | None = Non
     if roh.startswith("{"):
         return aus_json(roh)
     if roh.startswith("<") and re.search(r"<(section|p|h[1-3]|div)\b", roh[:2000], re.I):
-        return [aus_html(roh, typ)]
+        return erkenne_und_lies("", typ, html=roh, anhaengen=anhaengen)
+    if len(re.findall(r"(?m)^#\s+\S", roh)) >= 2:       # „# “ sind hier die Kapitel, nicht nur der Titel
+        return [gliederung.baue({"bloecke": bloecke_aus_markdown(roh)}, typ, anhaengen=anhaengen)[0]]
     return [aus_text(roh, typ or _typ_aus_text(roh))]

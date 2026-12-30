@@ -501,11 +501,42 @@ input.namen-eingabe { width: 100%; min-width: 0; border-color: var(--akzent); bo
 .einfuegefeld:focus-visible { outline: none; border-style: solid; border-color: var(--akzent); box-shadow: 0 0 0 3px var(--akzent-zart); background: var(--flaeche); }
 .einfuegefeld:empty::before { content: attr(data-platzhalter); color: var(--leise); }
 .einfuegefeld * { font-size: inherit !important; margin: 0 0 .5em; }
+/* Ein Dokument oeffnen: Ablage, erkannter Aufbau, Muster */
+.datei-ablage b { font-size: 15px; color: var(--text); }
+.datei-ablage:has(input:focus-visible) { outline: 2px solid var(--akzent); outline-offset: 2px; }
+.datei-ablage.klein { padding: var(--a4); }
+.datei-ablage.klein b { font-size: 13.5px; }
+.muster-zeile a { color: var(--akzent-text); }
+.einfuegen { display: flex; flex-direction: column; gap: var(--a3); }
+.oder { display: flex; align-items: center; gap: var(--a3); margin: var(--a2) 0 0; font-size: 12.5px; color: var(--leise); }
+.oder::before, .oder::after { content: ""; flex: 1; border-top: 1px solid var(--linie); }
+.erkannt { display: flex; flex-direction: column; gap: var(--a3); padding: var(--a4); border: 1px solid var(--linie); border-radius: var(--r-l); background: var(--grund); }
+.erkannt[aria-busy] > :not(.erkannt-datei) { opacity: .5; }
+.erkannt-datei { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--leise); }
+.erkannt-datei .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.erkannt-datei button { margin-left: auto; }
+.erkannt-titel { display: flex; flex-direction: column; gap: 2px; font-family: var(--f-text); }
+.erkannt-titel b { font-size: 20px; font-weight: 600; line-height: 1.25; }
+.erkannt-titel span { font-size: 14px; color: var(--text-2); }
+.erkannt-zahlen { margin: 0; font-size: 13px; color: var(--text-2); }
+.erkannt-aufbau { list-style: none; margin: 0; padding: 0; max-height: 232px; overflow: auto; border-top: 1px solid var(--linie); border-bottom: 1px solid var(--linie); }
+.erkannt-aufbau li { display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 4px 2px; font-size: 13.5px; }
+.erkannt-aufbau li + li { border-top: 1px solid var(--linie); }
+.erkannt-aufbau .gruppe { font-size: 12px; font-weight: 600; color: var(--akzent-text); }
+.erkannt-aufbau .in-gruppe { padding-left: 14px; }
+.erkannt-aufbau .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.erkannt-aufbau .datum { flex: none; width: 118px; font-size: 12.5px; color: var(--akzent-text); font-variant-numeric: tabular-nums; }
+.erkannt-aufbau small { flex: none; font-size: 12px; color: var(--leise); font-variant-numeric: tabular-nums; }
+.erkannt-aufbau svg.sym { flex: none; width: 15px; height: 15px; color: var(--leise); }
+.erkannt-hinweise { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; line-height: 1.45; color: var(--text-2); }
+.erkannt-hinweise li { display: flex; gap: 8px; }
+.erkannt-hinweise svg.sym { flex: none; width: 15px; height: 15px; margin-top: 1px; color: var(--leise); }
 .einlesen-fuss { display: flex; align-items: flex-end; gap: var(--a3); flex-wrap: wrap; }
-.einlesen-fuss label.kompakt { width: 220px; }
+.einlesen-fuss label.kompakt { width: 310px; }
+.einlesen-fuss #einlese-ebene-zeile { width: 210px; }
+.neu .kicker:has(.erklaer) { display: flex; align-items: center; gap: 4px; min-height: 22px; }
 .einlesen-fuss .primaer { margin-left: auto; }
 .einlese-info { font-size: 12.5px; color: var(--gut); align-self: center; }
-.datei-knopf:focus-within { outline: 2px solid var(--akzent); outline-offset: 2px; }
 
 /* Dialog */
 .dialog {
@@ -631,7 +662,7 @@ textarea.fliesstext:focus-visible { box-shadow: none; }
 .bildkarte .vorschaubild svg.sym { width: 28px; height: 28px; }
 .bildkarte .bild-rechts { display: flex; flex-direction: column; gap: var(--a3); min-width: 0; }
 .bildkarte .bild-zeile { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--a2); }
-.bildkarte .bild-zeile .knopfreihe { flex-wrap: nowrap; }
+.bildkarte .bild-zeile .knopfreihe { flex-wrap: wrap; }
 .bildkarte .bild-zeile h3 { font-size: 14px; }
 .bildkarte .bild-unten { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--a3); }
 .bildkarte .bildidee { font: italic 14px/1.45 var(--f-text); color: var(--text-2); }

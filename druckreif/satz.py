@@ -24,6 +24,7 @@ import re
 import threading
 import time
 from collections import OrderedDict
+from functools import lru_cache
 from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
@@ -328,6 +329,11 @@ def _spanne(eintraege: list[dict]) -> str:
               if e["datum"].strip() and not modell.sortierschluessel(e["datum"])[0]]
     if len(lesbar) < 2:
         return ""
+    if len(set(lesbar)) > 1 and any(re.search(r"\d\.?\s*[–—-]\s*\d|\bbis\b", d) for d in (lesbar[0], lesbar[-1])):
+        # Ein Eintrag ist selbst ein Zeitraum: „1903“ bis „1961–1964“ ergibt „1903 – 1964“.
+        von, bis = re.findall(r"(?<!\d)\d{3,4}(?!\d)", lesbar[0]), re.findall(r"(?<!\d)\d{3,4}(?!\d)", lesbar[-1])
+        if von and bis and "chr" not in "".join(lesbar).lower():
+            return f"{von[0]} – {bis[-1]}"
     return lesbar[0] if lesbar[0] == lesbar[-1] else f"{lesbar[0]} – {lesbar[-1]}"
 
 
@@ -340,9 +346,36 @@ def _achsenwerte(eintraege: list[dict]) -> list[float] | None:
     return [j[1] + (j[2] or 0) / 13 for j in jahre]
 
 
-def _zeitachse(eintraege: list[dict], werte: list[float], index: int) -> dict | None:
+@lru_cache(maxsize=8)
+def _zeichenbreiten(schnitt: str) -> tuple[dict, int]:
+    from fontTools.ttLib import TTFont
+
+    with TTFont(SCHRIFTORDNER / f"{modell.AUSZEICHNUNGSSCHRIFT['datei']}-{schnitt}.ttf") as schrift:
+        breiten = schrift["hmtx"].metrics
+        return {zeichen: breiten[name][0] for zeichen, name in schrift.getBestCmap().items()}, schrift["head"].unitsPerEm
+
+
+def _datumsbreite(text: str, grad: float, schnitt: str = "600") -> float:
+    """Breite einer Datumsangabe in mm, gesetzt in der Auszeichnungsschrift mit ``grad`` Punkt."""
+
+    breiten, geviert = _zeichenbreiten(schnitt)
+    return sum(breiten.get(ord(z), geviert * 0.6) for z in text) / geviert * grad * 25.4 / 72
+
+
+def _datumsspalte(eintraege: list[dict], satz: dict, textbreite: float) -> dict:
+    """Spalte der Daten im Inhaltsverzeichnis: 20 mm fuer Jahreszahlen, breiter
+    fuer „9. November 1948“. Was laenger ist als die halbe Zeile, bricht um und
+    bekommt die Zeilen, die es braucht."""
+
+    breiten = [_datumsbreite(e["datum"], satz["grad"] * 0.78) for e in eintraege]
+    spalte = min(max([20.0, *(round(b + 1.5, 1) for b in breiten)]), round(textbreite * 0.45, 1))
+    return {"breite": spalte, "zeilen": [1 if b <= spalte else int(b / (spalte * 0.8)) + 1 for b in breiten]}
+
+
+def _zeitachse(eintraege: list[dict], werte: list[float], index: int, grad: float, breite: float) -> dict | None:
     """Jahresachse fuer ein Chronik-Kapitel: alle Eintraege als Marken,
-    proportional nach Jahr, beschriftet sind Anfang, dieser und Ende."""
+    proportional nach Jahr, beschriftet sind Anfang, dieser und Ende.
+    ``breite`` ist die Laenge der Achse in mm."""
 
     klein, gross = min(werte), max(werte)
     spanne = (gross - klein) or 1
@@ -354,11 +387,24 @@ def _zeitachse(eintraege: list[dict], werte: list[float], index: int) -> dict | 
             "beschriftet": i in (0, len(eintraege) - 1, index),
             "text": eintrag["datum"],
         })
+
+    def platz(marke):
+        """Anfang und Ende der Beschriftung in Prozent der Achse; am Rand steht sie buendig zur Marke."""
+        weite = _datumsbreite(marke["text"], grad * (0.8 if marke["aktuell"] else 0.68), "600" if marke["aktuell"] else "400") / breite * 100
+        rand = 400 / breite                              # 4 mm Luft neben der Achse
+        lage = marke["lage"]
+        marke["seite"] = ("rechts" if lage > 85 or lage + weite / 2 > 100 + rand else
+                          "links" if lage < 15 or lage - weite / 2 < -rand else "")
+        return {"rechts": (lage - weite, lage), "links": (lage, lage + weite)}.get(marke["seite"], (lage - weite / 2, lage + weite / 2))
+
     # Beschriftungen, die einander zu nahe kommen, entfallen (die aktuelle bleibt).
-    aktuell = marken[index]["lage"]
+    aktuell = marken[index]
+    von, bis = platz(aktuell)
     for marke in marken:
-        if marke["beschriftet"] and not marke["aktuell"] and abs(marke["lage"] - aktuell) < 14:
-            marke["beschriftet"] = False
+        if marke["beschriftet"] and not marke["aktuell"]:
+            links, rechts = platz(marke)
+            if abs(marke["lage"] - aktuell["lage"]) < 14 or (links < bis + 2 and rechts > von - 2):
+                marke["beschriftet"] = False
     return {"marken": marken}
 
 
@@ -373,7 +419,38 @@ _WORTGRUPPE = rf"{_WORT}(?:[\u00a0\u202f]{_WORT})*"
 _KAPITAELCHEN = re.compile(rf"{_WORTGRUPPE}(?:\s+{_WORTGRUPPE}){{0,2}}")
 
 
-def mit_initial(html: str) -> str:
+KAPITAELCHEN = 0.8           # Groesse der Kapitaelchen neben dem Initial, in Geviert
+
+
+@lru_cache(maxsize=8)
+def _schriftmasse(schrift: str) -> tuple[float, float, float]:
+    """Oberlaenge, Unterlaenge (Zeilenmasse) und Versalhoehe einer Buchschrift, je Geviert."""
+
+    from fontTools.pens.boundsPen import BoundsPen
+    from fontTools.ttLib import TTFont
+
+    with TTFont(SCHRIFTORDNER / f"{modell.SCHRIFTEN[schrift]['datei']}-400.ttf") as datei:
+        geviert, glyphen = datei["head"].unitsPerEm, datei.getGlyphSet()
+        stift = BoundsPen(glyphen)
+        glyphen[datei.getBestCmap()[ord("H")]].draw(stift)
+        return datei["hhea"].ascent / geviert, -datei["hhea"].descent / geviert, stift.bounds[3] / geviert
+
+
+def initialmasse(satz: dict) -> dict:
+    """Groesse und Raender des Initials in pt. Es reicht ueber zwei Zeilen: oben
+    buendig mit den Kapitaelchen, unten auf der Grundlinie der zweiten Zeile."""
+
+    ober, unter, versal = _schriftmasse(satz["schrift"])
+    grad, zeile = satz["grad"], satz["grad"] * satz["durchschuss"]
+    groesse = zeile / versal + KAPITAELCHEN * grad
+    oben = zeile / 2 - (ober - unter) / 2 * (groesse - grad)
+    # Der Kasten ist zwei Zeilen hoch. Knapp darunter bleibt die dritte Zeile frei, knapp darueber rueckt sie mit ein (J, Q).
+    return {"groesse": round(groesse, 2), "zeile": round(zeile * 2, 2), "oben": round(oben, 2),
+            "unten": round(-0.15 * zeile - oben, 2), "unten_tief": round(0.1 * zeile - oben, 2),
+            "kapitaelchen": KAPITAELCHEN}
+
+
+def mit_initial(html: str, schrift: str = "") -> str:
     """Setzt Initial und Kapitaelchen in den ersten Absatz eines Kapitels.
 
     Das Initial wird als eigenes Element gesetzt statt ueber
@@ -381,14 +458,20 @@ def mit_initial(html: str) -> str:
     Die ersten Woerter (bis zu drei, hoechstens bis zum ersten Satzzeichen)
     erscheinen in Kapitaelchen - der klassische Uebergang vom Initial in
     den Text.
+
+    Das Initial reicht ueber zwei Zeilen. Buchstaben mit Unterlaenge (J, Q)
+    ragen in die dritte, dort bleibt auch sie eingerueckt.
     """
+
+    tief = "QÇ" if schrift == "lora" else "JQÇ"             # in Lora steht das J auf der Zeile
 
     def ersetzen(treffer):
         anfang, vorzeichen, buchstabe, rest = treffer.groups()
         woerter = _KAPITAELCHEN.match(rest)
         kapitael = woerter.group() if woerter else ""
         hinten = rest[len(kapitael):]
-        return (f'{anfang}<span class="initial">{vorzeichen}{buchstabe}</span>'
+        art = "initial tief" if buchstabe in tief else "initial"
+        return (f'{anfang}<span class="{art}">{vorzeichen}{buchstabe}</span>'
                 f'<span class="kapitaelchen">{kapitael}</span>{hinten}')
 
     return _ERSTER_ABSATZ.sub(ersetzen, html, count=1)
@@ -440,7 +523,7 @@ def aufbereiten(werk: dict, modus: str = "druck") -> dict:
     bildplaetze = modus == "vorschau" or satz.get("bildplaetze_zeigen")
 
     def initial(html_text):
-        return mit_initial(html_text) if satz.get("initial") else html_text
+        return mit_initial(html_text, satz["schrift"]) if satz.get("initial") else html_text
 
     # Jede gesetzte Abbildung bekommt in Lesereihenfolge einen Anker
     # (abb-1, abb-2, ...). Der Bildnachweis verweist darauf - im Druck mit
@@ -484,6 +567,13 @@ def aufbereiten(werk: dict, modus: str = "druck") -> dict:
         return (auszeichnung.zu_html(text, satz, quelle, figur=figur_fuer(ort))
                 if text and text.strip() else "")
 
+    def mit_kopf(text, name):
+        """Vorbemerkung und Nachwort heissen, wie der Autor sie nennt: Steht in der
+        ersten Zeile „# Danksagung“, ist das ihre Ueberschrift."""
+        eigener = re.match(r"\s*#\s+([^\n]+?)\s*\n\s*(?=\S)", text or "")
+        return (frei(text[eigener.end():] if eigener else text, name),
+                Markup(auszeichnung.zeile(eigener.group(1) if eigener else name, satz)))
+
     def mit_bild(eintrag, ort, text_setzen):
         """Bild und Text in der Reihenfolge anmelden, in der sie gesetzt werden."""
         # "Neben dem Text" steht vor dem Text, damit er das Bild umfliesst.
@@ -496,7 +586,7 @@ def aufbereiten(werk: dict, modus: str = "druck") -> dict:
     titelbild = (bild(werk.get("titelbild"), "Titel")
                  if modus in ("web", "epub") or satz.get("titelei") else None)
     widmung = frei(werk["widmung"], "Widmung")
-    vorbemerkung = frei(werk["vorbemerkung"], "Vorbemerkung")
+    vorbemerkung, vorbemerkung_titel = mit_kopf(werk["vorbemerkung"], "Vorbemerkung")
 
     teile = []
     ist_chronik = werk["typ"] == "chronik"
@@ -563,10 +653,10 @@ def aufbereiten(werk: dict, modus: str = "druck") -> dict:
             "html": eintrag_html,
             "bild": eintrag_bild,
             "hervorheben": eintrag.get("hervorheben", False),
-            "achse": _zeitachse(alle, achsenwerte, nummer - 1) if achsenwerte else None,
+            "achse": _zeitachse(alle, achsenwerte, nummer - 1, satz["grad"], satzspiegel(satz)["textbreite"] - 8) if achsenwerte else None,
         })
 
-    nachwort = frei(werk["nachwort"], "Nachwort")
+    nachwort, nachwort_titel = mit_kopf(werk["nachwort"], "Nachwort")
     impressum_frei = frei(werk["impressum"], "Impressum")
     impressum = rechte.impressum(werk, vorkommen)
     # Ein kurzer Bildnachweis steht im Impressum, ein langer am Ende des Buches.
@@ -577,6 +667,7 @@ def aufbereiten(werk: dict, modus: str = "druck") -> dict:
         "modus": modus,
         "satz": satz,
         "spiegel": satzspiegel(satz),
+        "initial": initialmasse(satz),
         "schriften": _schriften(satz),
         "hauptschrift": modell.SCHRIFTEN[satz["schrift"]]["familie"],
         "auszeichnungsschrift": modell.AUSZEICHNUNGSSCHRIFT["familie"],
@@ -588,7 +679,9 @@ def aufbereiten(werk: dict, modus: str = "druck") -> dict:
         "gattung": Markup(auszeichnung.zeile(werk["gattung"], satz)),
         "widmung": widmung,
         "vorbemerkung": vorbemerkung,
+        "vorbemerkung_titel": vorbemerkung_titel,
         "nachwort": nachwort,
+        "nachwort_titel": nachwort_titel,
         "impressum": impressum_frei,
         "imp": impressum,
         "nachweis_am_ende": nachweis_am_ende,
@@ -596,6 +689,7 @@ def aufbereiten(werk: dict, modus: str = "druck") -> dict:
         "titelbild": titelbild,
         "teile": teile,
         "zeitleiste": zeitleiste,
+        "datumsspalte": _datumsspalte(eintraege, satz, satzspiegel(satz)["textbreite"]),
         "spanne": _spanne(alle) if ist_chronik else "",
         "mehrteilig": werk["typ"] in ("band", "tagebuch") or len(teile) > 1 or (ist_chronik and satz["zeitleiste_stil"] == "kapitel"),
         "ist_chronologie": ist_chronik,
@@ -1148,6 +1242,7 @@ def _setzen(werk: dict, modus: str, **optionen):
 
     from weasyprint import HTML  # spaet laden: braucht Pango
 
+    umbruch.mindestbreite_berichtigen()
     quelle = HTML(string=html(werk, modus), base_url=str(WURZEL))
     ausgleichen = werk["satz"].get("blocksatz", True)
     absatzsatz = umbruch.Absatzsatz(quelle.etree_element, LOCKER) if ausgleichen else None

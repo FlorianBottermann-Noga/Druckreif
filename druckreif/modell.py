@@ -31,7 +31,7 @@ import secrets
 
 TYPEN = {
     "kurzgeschichte": "Kurzgeschichte",
-    "band": "Kurzgeschichtenband",
+    "band": "Kurzgeschichtenband / Roman",
     "chronik": "Chronik / Chronologie",
     "tagebuch": "Tagebuchnovelle",
 }
@@ -39,6 +39,20 @@ TYPEN = {
 # setzt („Kurzgeschichten“, „Novelle“, „Kurzgeschichte“). Die Chronik zeigt
 # stattdessen ihre Zeitspanne. Gilt, solange ein Werk keine eigene hat.
 GATTUNG_VORGABE = {"kurzgeschichte": "Kurzgeschichte", "band": "Kurzgeschichten", "chronik": "", "tagebuch": "Novelle"}
+
+
+def werkart(werk: dict) -> str:
+    """Wie das Werk gegenueber einem Verlag heisst: seine Gattung („Roman“),
+    sonst die Werkart ohne die Auswahl, die in der Oberflaeche daneben steht."""
+
+    gattung = werk["gattung"].strip()
+    if gattung and gattung != GATTUNG_VORGABE[werk["typ"]]:
+        return gattung
+    if werk["typ"] == "band":
+        return "Kurzgeschichtenband" if gattung else ""
+    return TYPEN[werk["typ"]].split(" / ")[0]
+
+
 # Alte und fremde Namen, die beim Einlesen auf einen Typ fuehren.
 TYP_ALIAS = {"kurzgeschichten": "band", "erzaehlung": "band", "chronologie": "chronik", "sammlung": "band"}
 
@@ -507,7 +521,7 @@ _ZEITRAEUME = {
 
 def sortierschluessel(datum: str) -> tuple:
     """Ordnet freie Datumsangaben: "1989", "9. November 1989",
-    "11.09.2001", "Frühjahr 1945", "300 v. Chr.", "um 1500".
+    "11.09.2001", "Frühjahr 1945", "300 v. Chr.", "um 1500", "12. Jahrhundert".
 
     Unbekanntes landet hinten, in der Reihenfolge, in der es steht.
     """
@@ -523,9 +537,12 @@ def sortierschluessel(datum: str) -> tuple:
     iso = re.search(r"(?<!\d)(-?\d{3,5})-(0?[1-9]|1[0-2])(?!\d)(?:-(\d{1,2})(?!\d))?", text)
     if iso:
         return (0, int(iso.group(1)), int(iso.group(2)), int(iso.group(3) or 0))
-    jahr = re.search(r"(\d{1,5})(?!\s*\.)", text) or re.search(r"(\d{1,5})", text)
-    if not jahr:
-        return (1, 0, 0, 0)
+    jahrhundert = re.search(r"(?<!\d)(\d{1,2})\.\s*(?:jahrhundert|jh)", text)
+    if jahrhundert:
+        n = int(jahrhundert.group(1))
+        return (0, -100 * n if vorzeichen < 0 else 100 * (n - 1) + 1, 0, 0)
+    # Eine ganze Zahl, die keine Tageszahl ist: in „14. Oktober 1962“ also 1962, nicht die 1 aus „14.“.
+    jahr = re.search(r"(?<!\d)(\d{1,5})(?!\d|\s*\.)", text)
     monat = 0
     for wort in re.findall(r"[a-zäöü]+", text):
         if wort in _MONATE:
@@ -534,7 +551,9 @@ def sortierschluessel(datum: str) -> tuple:
     if not monat:
         monat = next((_ZEITRAEUME[w] for w in re.findall(r"[a-zäöü]+", text) if w in _ZEITRAEUME), 0)
     tag = 0
-    tag_treffer = re.search(r"(\d{1,2})\.\s*[a-zäöü]", text)
+    tag_treffer = re.search(r"(?<!\d)(\d{1,2})\.", text)
     if tag_treffer and monat:
         tag = int(tag_treffer.group(1))
+    if not jahr:
+        return (1, 0, monat, tag)          # „1. Mai“ ohne Jahr: hinten, aber in der Folge des Kalenders
     return (0, vorzeichen * int(jahr.group(1)), monat, tag)

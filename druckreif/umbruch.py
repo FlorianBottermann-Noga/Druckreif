@@ -436,6 +436,33 @@ def _absatzzeilen(dokument) -> dict:
     return absaetze
 
 
+def mindestbreite_berichtigen() -> None:
+    """Neben Initial und Bild gilt als Mindestbreite einer Zeile ihr erstes Wort.
+
+    WeasyPrint fragt vor jeder Zeile neben einem schwebenden Element, wie viel
+    Platz sie mindestens braucht. Hat das erste Wort keinen weichen Trennstrich,
+    der Text dahinter aber welche, misst es bis zum naechsten Trennstrich statt
+    bis zum Wortende. Folgen viele kurze Woerter, gilt die Zeile als zu breit und
+    rutscht samt dem Rest des Absatzes unter das Initial."""
+
+    from weasyprint.layout import preferred
+
+    if getattr(preferred.split_first_line, "berichtigt", False):
+        return
+    urspruenglich = preferred.split_first_line
+
+    def erste_zeile(text, style, context, max_width, *args, **optionen):
+        if max_width == 0 and optionen.get("minimum") and style["white_space"] in ("normal", "pre-line"):
+            wort, raum, rest = text.partition(" ")
+            if wort and raum and rest and WEICH not in wort and WEICH in rest:
+                layout, laenge, weiter, *masse = urspruenglich(wort, style, context, max_width, *args, **optionen)
+                return (layout, laenge, len(wort.encode()) + 1 if weiter is None else weiter, *masse)
+        return urspruenglich(text, style, context, max_width, *args, **optionen)
+
+    erste_zeile.berichtigt = True
+    preferred.split_first_line = erste_zeile
+
+
 def _texte(box):
     """Die TextBoxen einer Zeile ohne die schwebender Elemente (Initial, Bild)."""
 

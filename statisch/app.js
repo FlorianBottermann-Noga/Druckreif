@@ -159,11 +159,23 @@ const FARBE = /^#[0-9a-f]{6}$/i;
 /** Wie die Werkarten heissen, wofuer sie stehen und wie ihre Teile heissen. */
 const TYP_INFO = {
   kurzgeschichte: { symbol: "feder", text: "Eine Erzählung – ein Text, gern in Abschnitten.", teile: "Abschnitte", teil: "Abschnitt" },
-  band: { symbol: "stapel", text: "Mehrere Geschichten in einem Buch, nach Oberthemen gegliedert.", teile: "Geschichten", teil: "Geschichte" },
+  band: { symbol: "stapel", text: "Mehrere Geschichten oder Kapitel in einem Buch, gern in Teilen.", teile: "Geschichten", teil: "Geschichte" },
   chronik: { symbol: "zeitleiste", text: "Ereignisse entlang einer Zeitleiste, nach Datum geordnet.", teile: "Zeitleiste", teil: "Eintrag" },
   tagebuch: { symbol: "notizbuch", text: "Datierte Einträge, erzählt als Novelle.", teile: "Abschnitte", teil: "Abschnitt" },
 };
 const typInfo = (typ) => TYP_INFO[typ] || { symbol: "datei", text: "", teile: "Teile", teil: "Teil" };
+
+/** Wie die Teile dieses Werks heissen: In einem Roman sind es Kapitel, keine Geschichten. */
+function werkInfo(w = Z.werk) {
+  const info = typInfo(w.typ);
+  return w.typ === "band" && !/geschicht|erzähl|stories|märchen|fabel/i.test(w.gattung || "") ? { ...info, teile: "Kapitel", teil: "Kapitel" } : info;
+}
+
+/** Kurzer Name der Werkart in Kopfleiste und Bibliothek: Bei „Kurzgeschichtenband / Roman“ sagt die Gattung, was es ist. */
+function werkart(w) {
+  if (w.typ !== "band") return typname(w.typ).split(" / ")[0];
+  return !w.gattung ? "Buch" : w.gattung === "Kurzgeschichten" ? "Kurzgeschichtenband" : w.gattung;
+}
 
 /* ============================================================ Rahmen */
 
@@ -1005,7 +1017,7 @@ function umschlag(w, gross = false) {
     el.append(h("img", { src: `/api/werke/${w.id}/bilder/${encodeURIComponent(w.titelbild)}?klein=1`, alt: "", loading: "lazy" }));
   } else {
     el.append(
-      h("div", {}, h("div", { class: "u-gattung" }, w.gattung || typname(w.typ)), h("div", { class: "u-linie" }),
+      h("div", {}, h("div", { class: "u-gattung" }, w.gattung || werkart(w)), h("div", { class: "u-linie" }),
         h("div", { class: "u-titel", lang: "de" }, w.titel || "Ohne Titel"), w.untertitel ? h("div", { class: "u-unter" }, w.untertitel) : null),
       h("div", { class: "u-autor" }, w.autor || ""));
   }
@@ -1047,7 +1059,7 @@ function buchkarte(w) {
     "aria-label": `Weitere Aktionen für „${titel}“`, title: "Umbenennen, Kopie, Projekt, Papierkorb" }, icon("mehr"));
   mehr.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); menueOeffnen(werkMenue(w, name), mehr); });
   const p = !Z.projekt && L.projekte.find((x) => x.id === w.projekt);
-  const daten = [typname(w.typ), w.woerter ? `${w.woerter.toLocaleString("de-DE")}\u00a0Wörter` : null].filter(Boolean).join(" · ");
+  const daten = [werkart(w), w.woerter ? `${w.woerter.toLocaleString("de-DE")}\u00a0Wörter` : null].filter(Boolean).join(" · ");
   const link = h("a", { href: `#werk/${w.id}`, draggable: "true" }, umschlag(w),
     h("div", {}, name, h("div", { class: "daten" }, daten),
       h("div", { class: "daten" }, p ? h("span", { class: "buch-projekt" }, icon("ordner"), p.name) : `geändert ${wann(w.geaendert)}`)));
@@ -1075,11 +1087,12 @@ function neuDialogOeffnen(projekt = Z.seite === "projekt" ? Z.projekt : "") {
   neuProjektwahl(projekt);
   if (!L.werke.length && Z.seite === "werke") {
     // Ohne Werke steht "Neues Werk" offen auf der Startseite.
-    requestAnimationFrame(() => $("#neu-knoepfe button")?.focus());
+    requestAnimationFrame(() => $("#einlese-datei").focus());
     return;
   }
   $("#neu-ort").append($("#neu-inhalt"));      // kann noch auf der Startseite stehen
   $("#neu-dialog").showModal();
+  $("#einlese-datei").focus();
 }
 
 async function neuesWerk(typ) {
@@ -1105,80 +1118,227 @@ function geteilteAbsaetzeFuegen(wurzel) {
   }
 }
 
+/** Eingefuegtes HTML, bereit fuer die Uebernahme: Bausteine des Zwillings (data-b, data-r)
+ *  und Words Formatvorlagen (als data-w) bleiben, alles andere faellt weg - keine Skripte,
+ *  keine Stile, keine Bilder. */
+const WORT_VORLAGEN = [[/^(MsoTitle\w*|title)$/i, "titel"], [/^(MsoSubtitle\w*|subtitle)$/i, "untertitel"],
+  [/^(MsoQuote|MsoIntenseQuote)\w*$/i, "zitat"], [/^MsoCaption$/i, "beschriftung"]];
+function eingefuegtesSaeubern(html) {
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  doc.querySelectorAll("script,style,link,meta,img,iframe,object,svg,p[class^=MsoToc]").forEach((n) => n.remove());
+  // Word schreibt Aufzaehlungszeichen als Text in einer Symbolschrift.
+  doc.querySelectorAll("[style*='mso-list']").forEach((n) => {
+    if (!/mso-list:\s*ignore/i.test(n.getAttribute("style"))) return;
+    const z = n.textContent.replace(/\s+/g, " ").trim();
+    n.replaceWith(/^\(?[\da-z]{1,4}[.)]/i.test(z) ? `${z} ` : "• ");
+  });
+  geteilteAbsaetzeFuegen(doc.body);
+  doc.querySelectorAll("*").forEach((n) => {
+    const vorlage = n.tagName === "P" && WORT_VORLAGEN.find(([muster]) => [...n.classList].some((k) => muster.test(k)));
+    for (const a of [...n.attributes]) if (!["data-b", "data-r", "data-w"].includes(a.name)) n.removeAttribute(a.name);
+    if (vorlage) n.dataset.w = vorlage[1];
+  });
+  return doc.body;
+}
+
+/* Welche Dateien Druckreif übernimmt – und was bei den übrigen weiterhilft. */
+const DATEIARTEN = { word: /\.(docx|docm|dotx|dotm)$/i, paket: /\.zip$/i, text: /\.(json|html?|txt|md|markdown)$/i };
+function dateiArt(dateien) {
+  const arten = dateien.map((d) => {
+    const art = Object.keys(DATEIARTEN).find((a) => DATEIARTEN[a].test(d.name));
+    if (art) return art;
+    if (/\.doc$/i.test(d.name)) throw new Error(`„${d.name}“ hat das alte Word-Format. Öffne das Dokument in Word und speichere es mit „Speichern unter“ als Word-Dokument (.docx).`);
+    if (/\.pdf$/i.test(d.name)) throw new Error("Aus einem PDF kann Druckreif keine Kapitel lesen. Nimm das Dokument, aus dem das PDF entstanden ist, und speichere es als Word-Dokument (.docx).");
+    if (/\.(jpe?g|png|webp|tiff?|gif|heic)$/i.test(d.name)) throw new Error("Bilder fügst du später im Werk ein. Hier öffnest du den Text.");
+    throw new Error(`„${d.name}“ kann Druckreif nicht lesen. Speichere den Text in deinem Schreibprogramm als Word-Dokument (.docx).`);
+  });
+  if (new Set(arten).size > 1) throw new Error("Bitte öffne Word-Dokumente und andere Dateien nacheinander.");
+  return arten[0];
+}
+/** Word-Dokumente an den Server: ansehen (nur erkennen), anlegen oder anhaengen. */
+function wordSenden(dateien, felder) {
+  const form = new FormData();
+  for (const d of dateien) form.append("datei", d);
+  for (const [k, v] of Object.entries(felder)) if (v) form.append(k, v);
+  return api("/api/einlesen/word", { method: "POST", body: form });
+}
+/** Ziehen und Ablegen: Dateien auf ``el`` fallen lassen; ``ziel`` leuchtet dabei auf. */
+function dateienAnnehmen(el, ziel, annehmen) {
+  let tiefe = 0;
+  const mitDateien = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
+  el.addEventListener("dragenter", (e) => { if (mitDateien(e)) { e.preventDefault(); tiefe++; ziel().classList.add("ueber"); } });
+  el.addEventListener("dragover", (e) => { if (mitDateien(e)) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; } });
+  el.addEventListener("dragleave", (e) => { if (mitDateien(e) && --tiefe <= 0) { tiefe = 0; ziel().classList.remove("ueber"); } });
+  el.addEventListener("drop", (e) => {
+    if (!mitDateien(e)) return;
+    e.preventDefault(); e.stopPropagation();
+    tiefe = 0; ziel().classList.remove("ueber");
+    if (e.dataTransfer.files.length) annehmen([...e.dataTransfer.files]);
+  });
+}
+
+const zahlwort = (n, eins, viele) => `${n.toLocaleString("de-DE")}\u00a0${n === 1 ? eins : viele}`;
+const TEILNAMEN = { kurzgeschichte: ["Kapitel", "Kapitel"], band: ["Kapitel", "Kapitel"], chronik: ["Eintrag", "Einträge"], tagebuch: ["Abschnitt", "Abschnitte"] };
+/** Was Druckreif in einem Word-Dokument erkannt hat - vor dem Übernehmen zum Nachsehen. */
+function erkanntesZeigen(bericht, anhaengen = false) {
+  const chronik = bericht.typ === "chronik", n = bericht.aufbau.length, [eins, viele] = TEILNAMEN[bericht.typ];
+  const zahlen = [anhaengen ? null : bericht.gattung || typname(bericht.typ), zahlwort(n, eins, viele), zahlwort(bericht.woerter, "Wort", "Wörter"),
+    bericht.bilder ? zahlwort(bericht.bilder, "Bild", "Bilder") : null, anhaengen || !bericht.nebentexte.length ? null : `mit ${bericht.nebentexte.join(", ")}`];
+  let gruppe = "";
+  const zeilen = bericht.aufbau.flatMap((t, i) => {
+    const kopf = t.gruppe && t.gruppe !== gruppe ? h("li", { class: "gruppe" }, t.gruppe) : null;
+    gruppe = t.gruppe;
+    const name = t.titel || (n === 1 && bericht.titel) || `${eins} ${i + 1} ohne Titel`;
+    return [kopf, h("li", { class: t.gruppe ? "in-gruppe" : "" }, chronik ? h("span", { class: "datum" }, t.datum || "ohne Datum") : null,
+      h("span", { class: "name" }, name), t.bild ? icon("bild") : null, h("small", {}, zahlwort(t.woerter, "Wort", "Wörter")))];
+  }).filter(Boolean);
+  return [
+    anhaengen ? null : h("div", { class: "erkannt-titel" }, h("b", {}, bericht.titel || "Ohne Titel"),
+      h("span", {}, [bericht.untertitel, bericht.autor && `von ${bericht.autor}`].filter(Boolean).join(" · "))),
+    h("p", { class: "erkannt-zahlen" }, zahlen.filter(Boolean).join(" · ")),
+    h("ol", { class: "erkannt-aufbau" + (chronik ? " mit-datum" : ""), tabindex: zeilen.length > 7 ? "0" : null, "aria-label": "Erkannter Aufbau" }, zeilen),
+    bericht.hinweise.length ? h("ul", { class: "erkannt-hinweise" }, bericht.hinweise.map((t) => h("li", {}, icon("info"), h("span", {}, t)))) : null,
+  ].filter(Boolean);
+}
+const MUSTERNAMEN = { kurzgeschichte: "Kurzgeschichte", band: "Kurzgeschichtenband / Roman", chronik: "Chronik", tagebuch: "Tagebuch" };
+
 function einlesenVorbereiten() {
-  const feld = $("#einfuegefeld");
-  const knopf = $("#knopf-einlesen");
-  let datei = null;
+  const feld = $("#einfuegefeld"), knopf = $("#knopf-einlesen"), platz = $("#erkannt");
+  const typ = $("#einlese-typ"), ebene = $("#einlese-ebene");
+  let datei = null;                   // { name, alle, art, bereit }
+  let nr = 0;                         // nur die Antwort auf die letzte Frage zählt
+  $("#neu-erklaerung").replaceWith(erklaerKnopf("word"));
+  $("#muster-zeile").append("Zum Überschreiben gibt es Muster für Word: ", ...Object.entries(MUSTERNAMEN).flatMap(([k, name], i) =>
+    [i ? " · " : "", h("a", { href: `/api/muster/${k}.docx`, download: "" }, name)]), ".");
+
+  const fehlerZeigen = (text = "") => { $("#einlese-fehler").textContent = text; $("#einlese-fehler").hidden = !text; };
   const aktualisieren = () => {
-    const leer = !feld.textContent.trim() && !datei;
-    knopf.disabled = leer;
-    $("#einlese-info").textContent = datei ? `Datei: ${datei.name}` :
-      feld.querySelector("[data-b]") ? "Buch aus dem Zwilling erkannt" : "";
+    const text = Boolean(feld.textContent.trim());
+    $("#datei-ablage").hidden = $("#muster-zeile").hidden = $("#einfuegen").hidden = $("#neu-leer-teil").hidden = Boolean(datei);
+    platz.hidden = !datei;
+    $("#einlesen-fuss").hidden = !datei && !text;
+    knopf.disabled = datei ? !datei.bereit : !text;
+    // Werkpakete und Sicherungen tragen ihre Werkart schon in sich.
+    typ.parentElement.hidden = Boolean(datei) && (datei.art === "paket" || datei.art === "word" && datei.alle.length > 1 || /\.json$/i.test(datei.name));
+    if (datei?.art !== "word") { typ.options[0].textContent = "automatisch erkennen"; $("#einlese-ebene-zeile").hidden = true; }
+    $("#einlese-info").textContent = !datei && feld.querySelector("[data-b]") ? "Buch aus dem Zwilling erkannt" : "";
   };
-  // Einfuegen: HTML des Zwillings behalten (fuer data-b/data-r), aber
-  // gesaeubert anzeigen - keine Skripte, keine Stile, keine Bilder.
+  const leeren = () => { nr++; datei = null; fehlerZeigen(); typ.value = ""; fuelle(ebene); $("#einlese-datei").value = ""; fuelle(platz); aktualisieren(); };
+  const dateizeile = (stand) => h("div", { class: "erkannt-datei" }, icon("datei"), h("span", { class: "name" }, datei.name), stand ? h("small", {}, stand) : null,
+    h("button", { type: "button", class: "symbol klein", "aria-label": "Datei entfernen", title: "Datei entfernen",
+      onclick: () => { leeren(); $("#einlese-datei").focus(); } }, icon("x")));
+
+  /* Word: erst zeigen, was erkannt ist. Werkart und Kapitelebene lassen sich ändern, das Ergebnis erscheint sofort. */
+  const ansehen = async () => {
+    const frage = ++nr, gefragt = datei;
+    gefragt.bereit = false; aktualisieren();
+    platz.setAttribute("aria-busy", "true");
+    if (!platz.childElementCount) fuelle(platz, dateizeile("wird gelesen …"));
+    try {
+      const { berichte } = await wordSenden(gefragt.alle, { ansehen: "1", typ: typ.value, ebene: ebene.value });
+      if (frage !== nr) return;
+      gefragt.bereit = berichte.every((b) => b.aufbau.length);
+      if (berichte.length > 1) {
+        fuelle(platz, dateizeile(), h("ol", { class: "erkannt-aufbau" }, berichte.map((b) => h("li", {}, h("span", { class: "name" }, b.titel || b.datei),
+          h("small", {}, [b.gattung || typname(b.typ), zahlwort(b.aufbau.length, ...TEILNAMEN[b.typ]), zahlwort(b.woerter, "Wort", "Wörter")].join(" · "))))));
+        return;
+      }
+      const [b] = berichte;
+      if (!typ.value) typ.options[0].textContent = `${typname(b.typ)} (erkannt)`;
+      const gewaehlt = ebene.value;
+      fuelle(ebene, h("option", { value: "" }, b.ebene && !gewaehlt ? `Überschrift ${b.ebene} (erkannt)` : "automatisch erkennen"),
+        b.ebenen.map((e) => h("option", { value: e.stufe, title: `zum Beispiel „${e.beispiel}“` }, `Überschrift ${e.stufe} (${e.anzahl} im Text)`)));
+      ebene.value = b.ebenen.some((e) => String(e.stufe) === gewaehlt) ? gewaehlt : "";
+      $("#einlese-ebene-name").textContent = b.typ === "chronik" ? "Ein Eintrag beginnt bei" : "Ein Kapitel beginnt bei";
+      $("#einlese-ebene-zeile").hidden = b.ebenen.length < 2;
+      fuelle(platz, dateizeile(), erkanntesZeigen(b));
+    } catch (fehler) {
+      if (frage !== nr) return;
+      fuelle(platz, dateizeile(), h("p", { class: "hinweis fehler", role: "alert" }, fehler.message));
+    } finally {
+      if (frage === nr) { platz.removeAttribute("aria-busy"); aktualisieren(); weiter(); }
+    }
+  };
+  // Die Ablage verschwindet, sobald eine Datei da ist: Der Fokus springt zum nächsten Schritt.
+  const weiter = () => { if (datei?.neu) { datei.neu = false; (knopf.disabled ? $("button", platz) : knopf)?.focus({ preventScroll: true }); } };
+  const dateienNehmen = (alle) => {
+    let art;
+    try { art = dateiArt(alle); } catch (fehler) { leeren(); fehlerZeigen(fehler.message); return; }
+    leeren();
+    feld.replaceChildren();
+    datei = { name: alle.length > 1 ? `${alle.length} Dateien` : alle[0].name, alle, art, bereit: art !== "word", neu: true };
+    if (art === "word") ansehen(); else { fuelle(platz, dateizeile()); aktualisieren(); weiter(); }
+  };
+  einlesenVorbereiten.dateien = dateienNehmen;
+
   feld.addEventListener("paste", (e) => {
-    e.preventDefault();
+    const dateien = [...e.clipboardData.files];
     const html = e.clipboardData.getData("text/html");
     const text = e.clipboardData.getData("text/plain");
+    e.preventDefault();
+    if (dateien.length && !html && !text) { dateienNehmen(dateien); return; }     // eine kopierte Datei
     feld.replaceChildren();
-    if (html) {
-      const doc = new DOMParser().parseFromString(html, "text/html");
-      doc.querySelectorAll("script,style,link,meta,img,iframe,object,svg").forEach((n) => n.remove());
-      geteilteAbsaetzeFuegen(doc.body);
-      doc.querySelectorAll("*").forEach((n) => {
-        for (const a of [...n.attributes]) if (!["data-b", "data-r"].includes(a.name)) n.removeAttribute(a.name);
-      });
-      feld.append(...doc.body.childNodes);
-    } else {
-      feld.textContent = text;
-    }
-    datei = null;
+    if (html) feld.append(...eingefuegtesSaeubern(html).childNodes); else feld.textContent = text;
     aktualisieren();
   });
   feld.addEventListener("input", aktualisieren);
-  $("#einlese-datei").addEventListener("change", (e) => {
-    const alle = [...e.target.files];
-    datei = alle.length ? { name: alle.length > 1 ? `${alle.length} Dateien` : alle[0].name, alle } : null;
-    aktualisieren();
-  });
+  $("#einlese-datei").addEventListener("change", (e) => { if (e.target.files.length) dateienNehmen([...e.target.files]); });
+  dateienAnnehmen($("#neu-inhalt"), () => $("#datei-ablage"), dateienNehmen);
+  typ.addEventListener("change", () => { if (datei?.art === "word") ansehen(); });
+  ebene.addEventListener("change", () => { if (datei?.art === "word") ansehen(); });
+  $("#neu-dialog").addEventListener("close", () => { if (datei) leeren(); else fehlerZeigen(); });
+
   knopf.addEventListener("click", async () => {
     knopf.disabled = true;
+    fehlerZeigen();
+    const projekt = $("#neu-projekt").value;
     try {
-      let koerper;
-      if (datei && datei.alle.every((d) => /\.zip$/i.test(d.name))) {
+      let ergebnis;
+      if (datei?.art === "word") {
+        ergebnis = await wordSenden(datei.alle, { typ: typ.value, ebene: ebene.value, projekt });
+      } else if (datei?.art === "paket") {
         // Werkpakete aus „Werk sichern“: Werk und Bilder, als Dateien hochgeladen.
         const form = new FormData();
         for (const d of datei.alle) form.append("paket", d);
-        if ($("#neu-projekt").value) form.append("projekt", $("#neu-projekt").value);
-        koerper = form;
-      } else if (datei && datei.alle.length > 1) {
-        // Die Sicherung in Google Drive liegt ab einer gewissen Größe in Teilen vor.
-        koerper = { dateien: await Promise.all(datei.alle.map((d) => d.text())) };
-      } else if (datei) {
-        const inhalt = await datei.alle[0].text();
-        koerper = /\.html?$/i.test(datei.name) ? { html: inhalt } : { text: inhalt };
-      } else if (feld.querySelector("p,h1,h2,h3,section,div,blockquote")) {
-        koerper = { html: feld.innerHTML, text: feld.innerText };
+        if (projekt) form.append("projekt", projekt);
+        ergebnis = await api("/api/einlesen/paket", { method: "POST", body: form });
       } else {
-        koerper = { text: feld.innerText };
+        let koerper;
+        if (datei && datei.alle.length > 1) {
+          // Die Sicherung in Google Drive liegt ab einer gewissen Größe in Teilen vor.
+          koerper = { dateien: await Promise.all(datei.alle.map((d) => d.text())) };
+        } else if (datei) {
+          const inhalt = await datei.alle[0].text();
+          koerper = /\.html?$/i.test(datei.name) ? { html: inhalt } : { text: inhalt };
+        } else if (feld.querySelector("p,h1,h2,h3,section,div,blockquote")) {
+          koerper = { html: feld.innerHTML, text: feld.innerText };
+        } else {
+          koerper = { text: feld.innerText };
+        }
+        ergebnis = await api("/api/einlesen", { method: "POST", body: { ...koerper, typ: typ.parentElement.hidden ? "" : typ.value, projekt: projekt || undefined } });
       }
-      const paket = koerper instanceof FormData;
-      if (!paket) {
-        koerper.typ = $("#einlese-typ").value;
-        koerper.projekt = $("#neu-projekt").value || undefined;
-      }
-      const ergebnis = await api(paket ? "/api/einlesen/paket" : "/api/einlesen", { method: "POST", body: koerper });
       await leisteLaden();
-      feld.replaceChildren(); datei = null; $("#einlese-datei").value = "";
+      feld.replaceChildren(); leeren();
       if ($("#neu-dialog").open) $("#neu-dialog").close();
       melde(ergebnis.werke.length > 1 ? `${ergebnis.werke.length} Werke übernommen.` : "Werk übernommen.");
       location.hash = `werk/${ergebnis.werke[0]}`;
     } catch (fehler) {
-      melde(fehler.message, true);
+      fehlerZeigen(fehler.message);
     } finally {
       aktualisieren();
     }
+  });
+  aktualisieren();
+
+  /* Eine Datei neben das Feld gezogen: Der Browser soll nicht die Seite verlassen.
+     In der Bibliothek öffnet sie gleich den Dialog. */
+  window.addEventListener("dragover", (e) => { if ([...(e.dataTransfer?.types || [])].includes("Files")) e.preventDefault(); });
+  window.addEventListener("drop", (e) => {
+    if (!e.dataTransfer?.files.length || e.defaultPrevented) return;
+    e.preventDefault();
+    if (!["werke", "projekt"].includes(Z.seite) || $("dialog[open]:not(#neu-dialog)")) return;
+    if (!$("#neu-dialog").open) neuDialogOeffnen();
+    dateienNehmen([...e.dataTransfer.files]);
   });
 }
 
@@ -1244,7 +1404,7 @@ function kopfZeichnen() {
   const p = projektVon(Z.werk.id), link = $("#werkprojekt");
   link.hidden = !p;
   if (p) { link.textContent = p.name; link.href = `#projekt/${p.id}`; link.title = `Projekt „${p.name}“`; }
-  $("#werktyp").textContent = typname(Z.werk.typ);
+  $("#werktyp").textContent = werkart(Z.werk);
   $("#werktitel").textContent = Z.werk.titel || "Ohne Titel";
   $("#werktitel").title = Z.werk.titel || "";
   werkNameZeigen(Z.werk);
@@ -1414,7 +1574,7 @@ function navigatorZeichnen() {
     }
     gruppeVorher = eintrag.gruppe || gruppeVorher;
     const an = Z.ansicht === "teil" && Z.auswahl === eintrag.id;
-    const titel = eintrag.titel || (chronik ? "Eintrag ohne Titel" : `${typInfo(Z.werk.typ).teil} ${index + 1}`);
+    const titel = eintrag.titel || (chronik ? "Eintrag ohne Titel" : `${werkInfo().teil} ${index + 1}`);
     const li = h("li", { draggable: true, dataset: { id: eintrag.id } },
       h("span", { class: "griff", "aria-hidden": "true", title: "Ziehen zum Umordnen" }, icon("griff")),
       h("button", { type: "button", class: "nav-eintrag" + (an ? " an" : ""), "aria-current": an ? "page" : null,
@@ -1429,7 +1589,7 @@ function navigatorZeichnen() {
     ziehbar(li);
     ol.append(li);
   });
-  const info = typInfo(Z.werk.typ);
+  const info = werkInfo();
   fuelle(nav,
     h("div", { class: "nav-gruppe" },
       h("div", { class: "nav-titel" }, "Buch"),
@@ -1479,7 +1639,7 @@ function navEintragZeigen(teil) {
   const knopf = $(`#glieder li[data-id="${teil.id}"] .nav-eintrag`);
   if (!knopf) { navigatorZeichnen(); return; }
   const t = $(".t", knopf);
-  t.textContent = teil.titel || (istChronik() ? "Eintrag ohne Titel" : `${typInfo(Z.werk.typ).teil} ${liste().indexOf(teil) + 1}`);
+  t.textContent = teil.titel || (istChronik() ? "Eintrag ohne Titel" : `${werkInfo().teil} ${liste().indexOf(teil) + 1}`);
   t.classList.toggle("leer", !teil.titel);
   const datum = $(".datum", knopf);
   if (datum) datum.textContent = teil.datum || "–";
@@ -1676,12 +1836,13 @@ function meldezeile(text) {
    mit ein bis drei einfachen, vollständigen Sätzen. Alle Texte stehen hier,
    damit sie einheitlich bleiben. */
 const ERKLAERT = {
-  werkart: ["Werkart", "Die Werkart bestimmt den Aufbau des Buchs: eine einzelne Geschichte, ein Band mit mehreren Geschichten, eine Chronik entlang einer Zeitleiste oder eine Tagebuchnovelle. Du kannst sie später wechseln, deine Texte bleiben erhalten."],
+  word: ["Word-Dokument vorbereiten", "Gib in Word jedem Kapitel die Formatvorlage „Überschrift 1“ und dem Buchtitel die Formatvorlage „Titel“. Aus jeder Überschrift 1 wird ein Kapitel, aus Überschrift 2 ein Zwischentitel. Beginnen die Überschriften mit einem Datum, entsteht eine Chronik oder ein Tagebuch. Vor dem Übernehmen siehst du, was Druckreif erkannt hat."],
+  werkart: ["Werkart", "Die Werkart bestimmt den Aufbau des Buchs: eine einzelne Geschichte, ein Buch mit mehreren Geschichten oder Kapiteln, eine Chronik entlang einer Zeitleiste oder eine Tagebuchnovelle. Du kannst sie später wechseln, deine Texte bleiben erhalten."],
   isbn: ["ISBN", "Die ISBN ist die Nummer, unter der ein Buch im Handel geführt wird. Du bekommst sie bei der ISBN-Agentur oder von deinem Druckdienstleister. Druckausgabe und E-Book brauchen je eine eigene ISBN."],
   datum: ["Datum", "Wann das Ereignis stattfand: eine Jahreszahl, ein genaues Datum oder ein Zeitraum wie „Herbst 2028“. Ist „Nach Datum ordnen“ eingeschaltet, rückt der Eintrag damit an seinen Platz in der Zeitleiste."],
   zusatz: ["Zusatz über dem Titel", "Eine kurze Zeile, die im Buch klein über dem Titel des Eintrags steht, zum Beispiel „Zehn Jahre später“. Du kannst das Feld leer lassen."],
   wendepunkt: ["Wendepunkt", "Markiert ein Ereignis, das für die Chronik besonders wichtig ist. Im Buch steht sein Titel größer, und im Inhaltsverzeichnis ist er fett gedruckt."],
-  oberthema: ["Oberthema", "Fasst mehrere Geschichten unter einer gemeinsamen Überschrift zusammen. Geschichten mit demselben Oberthema stehen im Buch hintereinander in einem eigenen Teil."],
+  oberthema: ["Oberthema", "Fasst mehrere Geschichten unter einer gemeinsamen Überschrift zusammen. Geschichten mit demselben Oberthema stehen im Buch hintereinander in einem eigenen Teil. In einem Roman sind das die Teile, etwa „Erster Teil“."],
   streng: ["Streng prüfen", "Meldet zusätzlich Hinweise zu Stil und Typografie, etwa sehr lange Sätze, Füllwörter oder umgangssprachliche Wendungen. Das sind Anregungen, keine Fehler – gerade in literarischen Texten ist vieles davon gewollt."],
   normseite: ["Normseite", "Mit Normseiten geben Verlage den Umfang eines Textes an. Eine Normseite hat 1.800 Zeichen. So lässt sich die Länge vergleichen, egal in welcher Schrift der Text steht."],
   bildplatz: ["Offener Bildplatz", "Hier ist ein Bild vorgesehen, aber noch keins gewählt. Im Druck bleibt die Stelle leer, bis du ein Bild wählst. In der Vorschau zeigt ein Rahmen die Bildidee."],
@@ -1819,12 +1980,12 @@ function editorZeichnen() {
 
 function teilPosition(teil) {
   const l = liste();
-  return `${typInfo(Z.werk.typ).teil} ${l.indexOf(teil) + 1} von ${l.length}`;
+  return `${werkInfo().teil} ${l.indexOf(teil) + 1} von ${l.length}`;
 }
 
 function teilZeichnen(ed) {
   const teil = liste().find((x) => x.id === Z.auswahl);
-  const info = typInfo(Z.werk.typ);
+  const info = werkInfo();
   if (!teil) {
     ed.append(h("div", { class: "leerzustand" }, icon(info.symbol),
       h("h2", {}, liste().length ? `${info.teil} wählen` : `Noch keine ${info.teile === "Zeitleiste" ? "Einträge" : info.teile}`),
@@ -2173,7 +2334,7 @@ function angabenZeichnen(ed) {
         feld(w, "untertitel", "Untertitel", "text", { danach: umschlagNeu }),
         h("div", { class: "raster" },
           feld(w, "autor", "Autor", "text", { danach: umschlagNeu }),
-          feld(w, "gattung", "Gattung", "text", { danach: umschlagNeu, attrs: { placeholder: "z. B. Novelle" }, hinweis: "Steht auf der Titelseite unter dem Titel." }),
+          feld(w, "gattung", "Gattung", "text", { danach: () => { umschlagNeu(); kopfZeichnen(); navigatorZeichnen(); }, attrs: { placeholder: w.typ === "band" ? "z. B. Roman" : "z. B. Novelle" }, hinweis: "Steht auf der Titelseite unter dem Titel." }),
           feld(w, "jahr", "Jahr"),
           feld(w, "verlag", "Verlag", "text", { attrs: { placeholder: "leer = Selbstverlag" } }),
           feld(w, "reihe", "Reihe", "text", { hinweis: "Nur wenn das Werk zu einer Buchreihe gehört." }),
@@ -2187,7 +2348,7 @@ function texteZeichnen(ed) {
   const w = Z.werk;
   const text = { klasse: "textfeld" };
   ed.append(
-    seitenkopf("Inhalt", "Widmung, Vor- & Nachwort", "Texte vor und nach dem Hauptteil. Leer gelassen, erscheinen sie nicht im Buch."),
+    seitenkopf("Inhalt", "Widmung, Vor- & Nachwort", "Texte vor und nach dem Hauptteil. Leer gelassen, erscheinen sie nicht im Buch. Willst du eine eigene Überschrift, schreib sie in die erste Zeile, zum Beispiel „# Danksagung“."),
     feld(w, "widmung", "Widmung", "textarea", { ...text, rows: 3, attrs: { placeholder: "Für …" } }),
     feld(w, "vorbemerkung", "Vorbemerkung / Vorwort", "textarea", { ...text, rows: 8 }),
     feld(w, "nachwort", "Nachwort / Dank", "textarea", { ...text, rows: 8 }));
@@ -2572,7 +2733,7 @@ function veroeffentlichungZeichnen(ed) {
       h("p", { class: "unterkopf" }, "Urheberrecht – wie war die KI beteiligt?"),
       wahl(ki, "urheberrecht", v.urheberrecht, v.kurz.urheberrecht, hinweisZeigen, v.erklaerungen.urheberrecht, "liste", "Urheberrecht – wie war die KI beteiligt?"),
       stimmig,
-      feld(ki, "werkzeuge", "Eingesetzte KI-Werkzeuge", "text", { attrs: { placeholder: "z. B. Claude im Digitalen Zwilling" }, danach: spaeter, hinweis: "Erscheinen im Hinweis zur Entstehung." }),
+      feld(ki, "werkzeuge", "Eingesetzte KI-Werkzeuge", "text", { attrs: { placeholder: "z. B. ChatGPT oder Claude" }, danach: spaeter, hinweis: "Erscheinen im Hinweis zur Entstehung." }),
       feld(ki, "erlaeuterung", "Eigene Ergänzung zum Hinweis", "textarea", { rows: 2, danach: spaeter, attrs: { placeholder: "z. B. Jede Szene habe ich selbst neu geschrieben." }, hinweis: "Freiwillig." }),
       vorschau,
       h("details", { class: "quellen aufklapp" }, h("summary", {}, "Rechtsgrundlagen und Quellen"),
@@ -2871,7 +3032,7 @@ async function pruefen(reiter = Z.pruefReiter || "druck") {
 const SPR = { werk: null, befunde: [], laeuft: false, fertig: 0, gesamt: 0, art: "alle", stand: null, lauf: 0, fehler: "" };
 
 function sprachFelder() {
-  const w = Z.werk, a = w.angaben, info = typInfo(w.typ), felder = [];
+  const w = Z.werk, a = w.angaben, info = werkInfo(w), felder = [];
   const dazu = (obj, feld, ort, ansicht, extra = {}) => {
     if (!obj || typeof obj[feld] !== "string" || !/\p{L}/u.test(obj[feld])) return;
     felder.push({ schluessel: `${extra.kennung || ansicht}:${extra.unter || ""}${feld}`, obj, feld, ort, ansicht, ...extra });
@@ -3246,24 +3407,60 @@ function anhaengenDialog() {
     ? "Text einfügen. Eine Zeile „## 1989 – Titel“ beginnt einen neuen Eintrag." : "Text einfügen. Eine Zeile „## Titel“ beginnt ein neues Kapitel." });
   // Das HTML des Zwillings (mit seiner Gliederung) gilt nur, solange der Text
   // im Feld genau der eingefuegte ist - wer danach aendert, haengt den Text an.
-  let html = "", eingefuegt = null;
+  let html = "", eingefuegt = null, dateien = null, bereit = false;
+  const werk = Z.werk;
   const knopf = h("button", { type: "button", class: "primaer", disabled: true }, "Anhängen");
-  const pruefe = () => { knopf.disabled = !feldEl.value.trim(); };
+  const erkannt = h("div", { class: "erkannt", hidden: true });
+  const fehlerzeile = h("p", { class: "hinweis fehler", role: "alert", hidden: true });
+  const fehlerZeigen = (text = "") => { fehlerzeile.textContent = text; fehlerzeile.hidden = !text; };
+  const pruefe = () => {
+    knopf.disabled = dateien ? !bereit : !feldEl.value.trim();
+    textteil.hidden = ablageEl.hidden = Boolean(dateien);
+    erkannt.hidden = !dateien;
+  };
+  const dateiWeg = () => { dateien = null; bereit = false; eingabe.value = ""; fehlerZeigen(); pruefe(); };
+  const dateienNehmen = async (alle) => {
+    try {
+      if (dateiArt(alle) !== "word") throw new Error("Hier öffnest du Word-Dokumente (.docx). Anderen Text fügst du unten ein.");
+    } catch (fehler) { eingabe.value = ""; fehlerZeigen(fehler.message); return; }
+    const gefragt = dateien = alle;
+    bereit = false; fehlerZeigen();
+    const zeile = (stand) => h("div", { class: "erkannt-datei" }, icon("datei"), h("span", { class: "name" }, alle.length > 1 ? `${alle.length} Dateien` : alle[0].name),
+      stand ? h("small", {}, stand) : null,
+      h("button", { type: "button", class: "symbol klein", "aria-label": "Datei entfernen", title: "Datei entfernen", onclick: dateiWeg }, icon("x")));
+    fuelle(erkannt, zeile("wird gelesen …"));
+    pruefe();
+    try {
+      const { berichte } = await wordSenden(alle, { ansehen: "1", in_werk: werk.id });
+      if (dateien !== gefragt) return;
+      bereit = berichte.some((b) => b.aufbau.length);
+      fuelle(erkannt, zeile(), ...berichte.flatMap((b) => erkanntesZeigen(b, true)));
+    } catch (fehler) {
+      if (dateien !== gefragt) return;
+      fuelle(erkannt, zeile(), h("p", { class: "hinweis fehler", role: "alert" }, fehler.message));
+    }
+    pruefe();
+  };
+  const eingabe = h("input", { type: "file", class: "unsichtbar", accept: ".docx,.docm,.dotx,.doc,.odt,.rtf", multiple: true,
+    onchange: () => { if (eingabe.files.length) dateienNehmen([...eingabe.files]); } });
+  const ablageEl = h("label", { class: "ablage datei-ablage klein" }, icon("datei"), h("b", {}, "Word-Dokument öffnen oder hierher ziehen"), eingabe);
+  const textteil = h("div", { class: "feld textfeld" }, h("label", { for: id }, "oder Text einfügen"), feldEl);
   feldEl.addEventListener("paste", (e) => {
-    html = e.clipboardData.getData("text/html") || "";
+    const roh = e.clipboardData.getData("text/html");
+    html = roh ? eingefuegtesSaeubern(roh).innerHTML : "";
     setTimeout(() => { eingefuegt = feldEl.value; pruefe(); });
   });
   feldEl.addEventListener("input", pruefe);
   knopf.addEventListener("click", async () => {
-    if (!feldEl.value.trim()) return;
-    knopf.disabled = true; knopf.textContent = "Wird angehängt …";
-    const werk = Z.werk;
+    if (dateien ? !bereit : !feldEl.value.trim()) return;
+    knopf.disabled = true; knopf.textContent = "Wird angehängt …"; fehlerZeigen();
     try {
       await speichernJetzt();
       if (ungesichert()) throw new Error("Die letzten Änderungen sind noch nicht gespeichert – bitte erst das klären, dann anhängen.");
       const vorher = new Set(liste().map((x) => x.id));
       const mitHtml = html && feldEl.value === eingefuegt ? html : "";
-      await api("/api/einlesen", { method: "POST", body: { text: feldEl.value, html: mitHtml, typ: werk.typ, in_werk: werk.id } });
+      if (dateien) await wordSenden(dateien, { in_werk: werk.id });
+      else await api("/api/einlesen", { method: "POST", body: { text: feldEl.value, html: mitHtml, typ: werk.typ, in_werk: werk.id } });
       schliesseSeitenfenster();
       if (Z.werk === werk) {
         await werkNeuLaden();
@@ -3272,13 +3469,15 @@ function anhaengenDialog() {
       }
       melde("Angehängt.");
     } catch (fehler) {
-      melde(fehler.message, true); knopf.textContent = "Anhängen"; pruefe();
+      fehlerZeigen(fehler.message); knopf.textContent = "Anhängen"; pruefe();
     }
   });
-  oeffneSeitenfenster("Text anhängen", h("div", { class: "stapel" },
-    h("p", { class: "hinweis" }, `Weitere ${istChronik() ? "Einträge" : "Kapitel"} an dieses Werk anhängen – aus dem Digitalen Zwilling, einem Chat oder einem Dokument.`),
-    h("div", { class: "feld textfeld" }, h("label", { for: id }, "Text"), feldEl),
-    h("div", { class: "knopfreihe" }, knopf)));
+  const inhalt = h("div", { class: "stapel" },
+    h("p", { class: "hinweis" }, `Hängt weitere ${istChronik() ? "Einträge" : "Kapitel"} an dieses Werk an, aus einem Word-Dokument oder einem Text. Jede Überschrift 1 beginnt ${istChronik() ? "einen neuen Eintrag" : "ein neues Kapitel"}.`),
+    ablageEl, fehlerzeile, erkannt, textteil,
+    h("div", { class: "knopfreihe" }, knopf));
+  dateienAnnehmen(inhalt, () => ablageEl, dateienNehmen);
+  oeffneSeitenfenster("Text anhängen", inhalt);
 }
 
 start().catch((fehler) => melde(fehler.message, true));

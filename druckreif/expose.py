@@ -69,7 +69,7 @@ def html(werk: dict, datum: str | None = None) -> str:
     format_name = modell.FORMATE[werk["satz"]["format"]]["name"]
     metadaten = [
         ("Titel", werk["titel"]), ("Untertitel", werk["untertitel"]), ("Autor", werk["autor"]),
-        ("Bürgerlicher Name", angaben["klarname"]), ("Werkart", modell.TYPEN[werk["typ"]]),
+        ("Bürgerlicher Name", angaben["klarname"]), ("Werkart", modell.werkart(werk)),
         ("Genre", angaben["genre"]), ("Zielgruppe", angaben["zielgruppe"]),
         ("Thema-Klassifikation", angaben["thema"]), ("Schlagwörter", angaben["schlagwoerter"]),
         ("Sprache", angaben["sprache"]), ("Verlag", werk["verlag"]),
@@ -83,7 +83,7 @@ def html(werk: dict, datum: str | None = None) -> str:
     return vorlage.render(
         werk=werk, angaben=angaben, ki=ki,
         umfang=_umfang(werk),
-        typname=modell.TYPEN[werk["typ"]],
+        typname=modell.werkart(werk) or "noch offen",
         metadaten=[(k, v) for k, v in metadaten if str(v).strip()],
         kontakt=[z for z in kontakt if z and z.strip()],
         ki_text=modell.KI_TEXT.get(ki["text"], ""),

@@ -99,10 +99,10 @@ a.seite::after { content: target-counter(attr(href), page); font-variant-numeric
 .inhalt li { margin: 0 0 {{ (lh * 0.35) | round(2) }}pt; }
 .inhalt a { color: inherit; text-decoration: none; }
 .inhalt a::after { content: leader(" . ") target-counter(attr(href), page); font-variant-numeric: oldstyle-nums; }
-.inhalt li.mit-datum { position: relative; padding-left: 22mm; }
+.inhalt li.mit-datum { position: relative; padding-left: {{ datumsspalte.breite + 2 }}mm; }
 /* Der aeussere Rahmen traegt die Schrift des Titels: So steht die Jahreszahl
    auf derselben Grundlinie wie die erste Titelzeile. */
-.toc-datum { position: absolute; left: 0; width: 20mm; }
+.toc-datum { position: absolute; left: 0; width: {{ datumsspalte.breite }}mm; }
 .toc-datum > span { font-family: "{{ auszeichnungsschrift }}"; font-size: 0.78em; color: var(--akzent); font-weight: 600; }
 .inhalt li.hervor { font-weight: 600; }
 
@@ -134,12 +134,16 @@ h4.zwischentitel { font-style: italic; font-weight: 400; font-size: 1em; text-tr
 .szenenwechsel { text-align: center !important; letter-spacing: 0.05em; text-indent: 0 !important; margin: {{ lh * 0.5 }}pt 0 !important; color: var(--akzent); break-after: avoid; }
 blockquote { margin: {{ (lh * 0.5) | round(2) }}pt 1.5em; font-size: 0.93em; }
 .fehlt { color: {{ farbe('#b3261e') }}; border: 1pt dashed {{ farbe('#b3261e') }}; padding: 2pt 4pt; text-indent: 0 !important; font-family: "{{ auszeichnungsschrift }}"; font-size: 0.8em; }
+.hoch { font-size: 0.64em; line-height: 0; vertical-align: 0.5em; font-variant-numeric: lining-nums; text-decoration: none; }
+.text p.anmerkung { font-size: 0.86em; line-height: {{ (lh * 0.86) | round(2) }}pt; text-indent: 0; margin-top: {{ (lh * 0.2) | round(2) }}pt; }
 em { font-style: italic; } strong { font-weight: 700; }
 
 {% if satz.initial %}
-.text .initial { float: left; font-size: {{ (lh * 2.62) | round(1) }}pt; line-height: {{ (lh * 2) | round(1) }}pt;
-  margin: {{ (lh * 0.08) | round(2) }}pt 0.07em 0 -0.04em; color: var(--akzent); font-weight: 400; font-variant-numeric: lining-nums; }
-.text .kapitaelchen { text-transform: uppercase; font-size: 0.8em; letter-spacing: 0.08em; }
+/* Zwei Zeilen hoch: oben buendig mit den Kapitaelchen, unten auf der zweiten Grundlinie (satz.initialmasse). */
+.text .initial { float: left; font-size: {{ initial.groesse }}pt; line-height: {{ initial.zeile }}pt;
+  margin: {{ initial.oben }}pt 0.07em {{ initial.unten }}pt -0.04em; color: var(--akzent); font-weight: 400; font-variant-numeric: lining-nums; }
+.text .initial.tief { margin-bottom: {{ initial.unten_tief }}pt; }
+.text .kapitaelchen { text-transform: uppercase; font-size: {{ initial.kapitaelchen }}em; line-height: 0; letter-spacing: 0.08em; }
 {% endif %}
 
 /* ----------------------------------------------------------------- Bilder */

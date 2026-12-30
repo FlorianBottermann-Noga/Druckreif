@@ -24,7 +24,8 @@ from pathlib import Path
 
 from flask import Flask, Response, abort, jsonify, redirect, request, send_file
 
-from . import aktualisierung, druck, einlesen, epub, expose, modell, projekte, pruefung, rechte, satz, speicher, sprache, system
+from . import (aktualisierung, druck, einlesen, epub, expose, gliederung, modell, muster, projekte, pruefung, rechte, satz, speicher,
+               sprache, system, word)
 
 WURZEL = Path(__file__).resolve().parent.parent
 STAND = os.environ.get("DRUCKREIF_STAND", "lokal")
@@ -59,7 +60,7 @@ def erzeuge(programm=None) -> Flask:
     @app.before_request
     def groesse():
         # Ein Werkpaket enthaelt alle Bilder in Druckqualitaet und darf deutlich groesser sein.
-        if request.path == "/api/einlesen/paket":
+        if request.path in ("/api/einlesen/paket", "/api/einlesen/word"):
             request.max_content_length = 1024 * 1024 * 1024
     app.json.sort_keys = False   # Auswahllisten in der Reihenfolge des Modells
     zugangscode = os.environ.get("DRUCKREIF_ZUGANGSCODE", "")
@@ -385,7 +386,7 @@ def erzeuge(programm=None) -> Flask:
         typ = ziel["typ"] if ziel else (daten.get("typ") or None)
         dateien = daten.get("dateien") if isinstance(daten.get("dateien"), list) else None
         werke_neu = einlesen.erkenne_und_lies(daten.get("text", ""), typ, daten.get("html"),
-                                              [str(d) for d in dateien] if dateien else None)
+                                              [str(d) for d in dateien] if dateien else None, anhaengen=bool(ziel))
         if not werke_neu:
             raise ValueError("Darin steht kein Werk, das Druckreif übernehmen kann.")
         if ziel:
@@ -425,6 +426,53 @@ def erzeuge(programm=None) -> Flask:
             ergebnis.append(neu["id"])
         _ins_projekt(ergebnis, request.form.get("projekt") or None)
         return jsonify({"werke": ergebnis}), 201
+
+    @app.post("/api/einlesen/word")
+    def einlesen_word():
+        """Word-Dokumente (.docx): je Datei ein Werk, samt Bildern. ``ansehen``
+        legt nichts an und meldet nur, was Druckreif erkannt hat; ``typ`` und
+        ``ebene`` (Überschriftenebene der Kapitel) gehen vor der Erkennung;
+        ``in_werk`` hängt die Kapitel an ein bestehendes Werk an."""
+        dateien = request.files.getlist("datei")
+        if not dateien:
+            raise ValueError("Keine Datei übergeben.")
+        projekt = request.form.get("projekt") or None
+        projekte.pruefe(projekt)
+        ziel = speicher.lade(request.form["in_werk"]) if request.form.get("in_werk") else None
+        ebene = request.form.get("ebene", "")
+        typ = ziel["typ"] if ziel else request.form.get("typ") or None
+        gelesen = []
+        for datei in dateien:                       # erst alles lesen, dann anlegen
+            name = (datei.filename or "").replace("\\", "/").rsplit("/", 1)[-1]
+            try:
+                dok = word.lies(datei.read())
+            except word.WordFehler as fehler:
+                raise ValueError(f"{name}: {fehler}" if len(dateien) > 1 else str(fehler)) from fehler
+            werk, bericht = gliederung.baue(dok, typ, int(ebene) if ebene.isdecimal() else None, name, anhaengen=bool(ziel))
+            gelesen.append((werk, dok["bilder"], {**bericht, "datei": name, "bilder": len(dok["bilder"])}))
+        if request.form.get("ansehen"):
+            return jsonify({"berichte": [bericht for _, _, bericht in gelesen]})
+        ergebnis = []
+        for werk, bilder_, _ in gelesen:
+            if ziel:
+                _word_anhaengen(ziel, werk, bilder_)
+                continue
+            neu = speicher.speichere(werk)
+            for name, daten in bilder_.items():
+                speicher.bild_einsetzen(neu["id"], name, daten)
+            ergebnis.append(neu["id"])
+        if ziel:
+            return jsonify({"werke": [speicher.speichere(ziel)["id"]]})
+        _ins_projekt(ergebnis, projekt)
+        return jsonify({"werke": ergebnis}), 201
+
+    @app.get("/api/muster/<typ>.docx")
+    def musterdokument(typ):
+        if typ not in muster.MUSTER:
+            raise speicher.NichtGefunden(typ)
+        name, daten = muster.dokument(typ)
+        return send_file(io.BytesIO(daten), as_attachment=True, download_name=name,
+                         mimetype="application/vnd.openxmlformats-officedocument.wordprocessingml.document")
 
     # ------------------------------------------------------------ Bilder
 
@@ -650,6 +698,20 @@ def _paket_lesen(roh: bytes) -> tuple[dict, list[tuple[str, bytes]]]:
                 continue   # ein beschaedigtes Bild verhindert nicht das ganze Werk
             bilder_.append((name, daten))
     return werke[0], bilder_
+
+
+def _word_anhaengen(ziel: dict, werk: dict, bilder: dict[str, bytes]) -> None:
+    """Kapitel eines Word-Dokuments ans Ende von ``ziel`` setzen. Ein Bild, dessen
+    Name im Werk schon vergeben ist, bekommt einen neuen - auch im Text."""
+
+    namen = {name: speicher.bild_ablegen(ziel["id"], name, daten) for name, daten in bilder.items()}
+    liste = werk["eintraege"] if ziel["typ"] == "chronik" else werk["teile"]
+    for teil in liste:
+        teil["text"] = re.sub(r"(!\[[^\]\n]*\]\()([^)\s]+)(\))", lambda t: t[1] + namen.get(t[2], t[2]) + t[3], teil["text"])
+        if teil["bild"]:
+            teil["bild"]["datei"] = namen.get(teil["bild"]["datei"], teil["bild"]["datei"])
+    ziel["bilder"].update({namen[name]: angabe for name, angabe in werk["bilder"].items() if name in namen})
+    ziel["eintraege" if ziel["typ"] == "chronik" else "teile"].extend(liste)
 
 
 def _bild_pruefen(inhalt: bytes) -> None:

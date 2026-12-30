@@ -56,10 +56,10 @@
 <nav class="inhalt">
   <h2 class="inhalt-titel">Inhalt</h2>
   <ol>
-    {% if vorbemerkung %}<li><a href="#vorbemerkung">Vorbemerkung</a></li>{% endif %}
+    {% if vorbemerkung %}<li><a href="#vorbemerkung">{{ vorbemerkung_titel }}</a></li>{% endif %}
     {% if ist_chronologie %}
       {% for e in zeitleiste %}
-      <li class="mit-datum {{ 'hervor' if e.hervorheben }}"><a href="#{{ e.anker }}"><span class="toc-datum"><span>{{ e.datum | safe }}</span></span>{{ e.titel | safe }}</a></li>
+      <li class="mit-datum {{ 'hervor' if e.hervorheben }}"{% if datumsspalte.zeilen[loop.index0] > 1 %} style="min-height: {{ datumsspalte.zeilen[loop.index0] * satz.durchschuss }}em"{% endif %}><a href="#{{ e.anker }}"><span class="toc-datum"><span>{{ e.datum | safe }}</span></span>{{ e.titel | safe }}</a></li>
       {% endfor %}
     {% else %}
       {% for t in teile %}
@@ -67,14 +67,14 @@
       <li class="{{ 'toc-in-gruppe' if t.gruppe }}"><a href="#{{ t.anker }}">{{ t.titel | safe if t.titel else 'Kapitel ' ~ loop.index }}{% if typ == 'tagebuch' and t.untertitel %} <span class="toc-zusatz">{{ t.untertitel | safe }}</span>{% endif %}</a></li>
       {% endfor %}
     {% endif %}
-    {% if nachwort %}<li><a href="#nachwort">Nachwort</a></li>{% endif %}
+    {% if nachwort %}<li><a href="#nachwort">{{ nachwort_titel }}</a></li>{% endif %}
   </ol>
 </nav>
 {% endif %}
 
 {% if vorbemerkung %}
 <section class="kapitel nebentext" id="vorbemerkung"><div class="abschnitt"></div>
-  <h2 class="kapitel-titel">Vorbemerkung</h2>
+  <h2 class="kapitel-titel">{{ vorbemerkung_titel }}</h2>
   <div class="text">{{ vorbemerkung | safe }}</div>
 </section>
 {% endif %}
@@ -88,7 +88,7 @@
     <div class="zeitachse" aria-hidden="true">
       {% for m in e.achse.marken %}
       <span class="marke {{ 'aktuell' if m.aktuell }}" style="left: {{ m.lage }}%"></span>
-      {% if m.beschriftet %}<span class="marke-text {{ 'aktuell' if m.aktuell }} {{ 'rechts' if m.lage > 85 }} {{ 'links' if m.lage < 15 }}" style="left: {{ m.lage }}%">{{ m.text }}</span>{% endif %}
+      {% if m.beschriftet %}<span class="marke-text {{ 'aktuell' if m.aktuell }} {{ m.seite }}" style="left: {{ m.lage }}%">{{ m.text }}</span>{% endif %}
       {% endfor %}
     </div>
     {% endif %}
@@ -147,7 +147,7 @@
 
 {% if nachwort %}
 <section class="kapitel nebentext" id="nachwort"><div class="abschnitt"></div>
-  <h2 class="kapitel-titel">Nachwort</h2>
+  <h2 class="kapitel-titel">{{ nachwort_titel }}</h2>
   <div class="text">{{ nachwort | safe }}</div>
 </section>
 {% endif %}

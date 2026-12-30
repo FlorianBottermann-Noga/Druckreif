@@ -39,6 +39,8 @@ h1 { font-size: 2em; } h2 { font-size: 1.5em; margin: .2em 0; }
 .spanne { margin-top: 1em; letter-spacing: .1em; font-variant-numeric: lining-nums; }
 .szenenwechsel { text-align: center; text-indent: 0; margin: 1em 0; color: %(akzent)s; }
 .zwischentitel { font-size: 1em; margin: 1.4em 0 .2em; }
+.hoch { font-size: .7em; line-height: 0; vertical-align: super; text-decoration: none; color: inherit; }
+p.anmerkung { font-size: .88em; text-indent: 0; text-align: left; margin-top: .4em; }
 blockquote { margin: 1em 1.5em; }
 figure { margin: 1.5em 0; text-align: center; }
 img { max-width: 100%%; }
@@ -135,8 +137,9 @@ def baue(werk: dict) -> bytes:
     if daten["widmung"]:
         dateien.append(("text/widmung.xhtml", "Widmung", f'<div class="titelseite">{daten["widmung"]}</div>'))
     if daten["vorbemerkung"]:
-        dateien.append(("text/vorbemerkung.xhtml", "Vorbemerkung",
-                        f'<div class="kopf"><h2>Vorbemerkung</h2></div>{daten["vorbemerkung"]}'))
+        name = daten["vorbemerkung_titel"]
+        dateien.append(("text/vorbemerkung.xhtml", _klartext(name),
+                        f'<div class="kopf"><h2>{name}</h2></div>{daten["vorbemerkung"]}'))
 
     def bild_html(bild):
         if not bild or not bild.get("url"):
@@ -171,7 +174,8 @@ def baue(werk: dict) -> bytes:
             inhalt += "</div>" + mit_bild(t)
             dateien.append((f"text/kapitel-{nummer:03d}.xhtml", t["titel_roh"] or f"Kapitel {nummer}", inhalt))
     if daten["nachwort"]:
-        dateien.append(("text/nachwort.xhtml", "Nachwort", f'<div class="kopf"><h2>Nachwort</h2></div>{daten["nachwort"]}'))
+        name = daten["nachwort_titel"]
+        dateien.append(("text/nachwort.xhtml", _klartext(name), f'<div class="kopf"><h2>{name}</h2></div>{daten["nachwort"]}'))
     impressum = satzmodul._umgebung.get_template("impressum.html.j2").render(**daten)
     dateien.append(("text/impressum.xhtml", "Impressum", f'<div class="kopf"><h2>Impressum</h2></div>{impressum}'))
 

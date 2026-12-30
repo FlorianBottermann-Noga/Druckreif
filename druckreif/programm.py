@@ -40,7 +40,6 @@ import os
 import secrets
 import socket
 import signal
-import subprocess
 import sys
 import threading
 import time

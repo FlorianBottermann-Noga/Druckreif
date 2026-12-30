@@ -96,8 +96,8 @@
   <section class="willkommen" id="willkommen" hidden>
     <p class="kicker">Willkommen</p>
     <h2>Aus dem Entwurf wird ein Buch.</h2>
-    <p class="leise">Druckreif setzt deine Texte für Druck, E-Book und Web – mit Titelei, Impressum und Prüfung vor der Veröffentlichung.
-      Beginne mit einem leeren Werk oder übernimm einen Text.</p>
+    <p class="leise">Öffne dein Word-Dokument: Druckreif erkennt Titel und Kapitel und setzt daraus ein Buch für Druck, E-Book und Web –
+      mit Titelei, Impressum und Prüfung vor der Veröffentlichung.</p>
     <div id="leer-platz"></div>
   </section>
 </main>
@@ -113,28 +113,38 @@
         <label for="neu-projekt">In Projekt</label>
         <select id="neu-projekt"><option value="">Ohne Projekt</option></select>
       </div>
-      <section aria-labelledby="neu-leer">
-        <h3 class="kicker" id="neu-leer">Leer beginnen</h3>
-        <div class="typwahl" id="neu-knoepfe"></div>
-      </section>
       <section class="einlesen" aria-labelledby="neu-text">
-        <h3 class="kicker" id="neu-text">Text übernehmen</h3>
-        <p class="leise">Ein Buch aus dem Digitalen Zwilling (Phase „Buch“), einen Entwurf aus einem Chat oder einen beliebigen Text einfügen.
-          Kapitel, Oberthemen, Jahreszahlen und Bildideen werden erkannt.</p>
-        <div class="einfuegefeld" id="einfuegefeld" contenteditable="true" role="textbox" aria-multiline="true"
-             aria-label="Text zum Übernehmen" data-platzhalter="Hier einfügen (Strg+V) …"></div>
-        <div class="einlesen-fuss">
+        <h3 class="kicker" id="neu-text">Text übernehmen<span id="neu-erklaerung"></span></h3>
+        <label class="ablage datei-ablage" id="datei-ablage" data-symbol="datei">
+          <b>Word-Dokument öffnen oder hierher ziehen</b>
+          <span>Überschriften werden zu Kapiteln. Bilder, Fußnoten und Kursives kommen mit.</span>
+          <input type="file" id="einlese-datei" class="unsichtbar" multiple
+                 accept=".docx,.docm,.dotx,.doc,.odt,.rtf,.md,.markdown,.txt,.html,.htm,.json,.zip">
+        </label>
+        <p class="hinweis fehler" id="einlese-fehler" role="alert" hidden></p>
+        <div class="erkannt" id="erkannt" hidden></div>
+        <p class="hinweis muster-zeile" id="muster-zeile"></p>
+        <div class="einfuegen" id="einfuegen">
+          <p class="oder"><span>oder Text einfügen</span></p>
+          <div class="einfuegefeld" id="einfuegefeld" contenteditable="true" role="textbox" aria-multiline="true"
+               aria-label="Text zum Übernehmen" data-platzhalter="Aus Word, einem Chat oder einer Webseite einfügen (Strg+V) …"></div>
+        </div>
+        <div class="einlesen-fuss" id="einlesen-fuss" hidden>
           <label class="kompakt">Werkart
             <select id="einlese-typ">
               <option value="">automatisch erkennen</option>
             </select>
           </label>
-          <label class="knopf datei-knopf" data-symbol="ordner"><span>Datei öffnen…</span>
-            <input type="file" id="einlese-datei" class="unsichtbar" accept=".zip,.json,.html,.htm,.txt,.md" multiple>
+          <label class="kompakt" id="einlese-ebene-zeile" hidden><span id="einlese-ebene-name">Ein Kapitel beginnt bei</span>
+            <select id="einlese-ebene"></select>
           </label>
           <span class="einlese-info" id="einlese-info" aria-live="polite"></span>
           <button type="button" class="primaer" id="knopf-einlesen" disabled>Übernehmen</button>
         </div>
+      </section>
+      <section id="neu-leer-teil" aria-labelledby="neu-leer">
+        <h3 class="kicker" id="neu-leer">Leer beginnen</h3>
+        <div class="typwahl" id="neu-knoepfe"></div>
       </section>
     </div>
   </div>

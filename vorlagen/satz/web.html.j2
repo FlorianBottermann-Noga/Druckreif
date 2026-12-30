@@ -49,6 +49,9 @@ h2.kapitel-titel, .gruppe-titel { font-weight: 400; font-size: 1.7em; line-heigh
 .text p.erster, .text p.erster-eintrag, blockquote p { text-indent: 0; }
 .szenenwechsel { text-align: center; text-indent: 0 !important; color: var(--akzent); margin: 1em 0 !important; }
 .zwischentitel { font-size: 1em; font-weight: 600; margin: 1.6em 0 .2em; }
+.hoch { font-size: .68em; line-height: 0; vertical-align: .5em; font-variant-numeric: lining-nums; text-decoration: none; }
+a.hoch { padding: .3em .15em; margin: 0 -.15em; color: var(--akzent); }
+.text p.anmerkung { font-size: .88em; text-indent: 0; margin-top: .4em; }
 .typ-tagebuch h4.zwischentitel { font-style: italic; font-weight: 400; }
 blockquote { margin: 1em 1.5em; font-size: .95em; }
 .initial { float: left; font-size: 3.4em; line-height: .85; margin: .06em .08em 0 0; color: var(--akzent); }
@@ -139,7 +142,7 @@ html.lesemodus .lesefortschritt { display: block; }
 
 {% if (zeitleiste if ist_chronologie else teile)|length > 1 %}
 <nav class="inhalt"><h2>Inhalt</h2><ol>
-  {% if vorbemerkung %}<li><a href="#vorbemerkung">Vorbemerkung</a></li>{% endif %}
+  {% if vorbemerkung %}<li><a href="#vorbemerkung">{{ vorbemerkung_titel }}</a></li>{% endif %}
   {% if ist_chronologie %}
     {% for e in zeitleiste %}<li><a href="#{{ e.anker }}"><span class="toc-datum">{{ e.datum | safe }}</span> {{ e.titel | safe }}</a></li>{% endfor %}
   {% else %}
@@ -148,11 +151,11 @@ html.lesemodus .lesefortschritt { display: block; }
       <li><a href="#{{ t.anker }}">{{ t.titel | safe if t.titel else 'Kapitel ' ~ loop.index }}</a></li>
     {% endfor %}
   {% endif %}
-  {% if nachwort %}<li><a href="#nachwort">Nachwort</a></li>{% endif %}
+  {% if nachwort %}<li><a href="#nachwort">{{ nachwort_titel }}</a></li>{% endif %}
 </ol></nav>
 {% endif %}
 
-{% if vorbemerkung %}<section class="kapitel" id="vorbemerkung"><header class="kapitel-kopf"><h2 class="kapitel-titel">Vorbemerkung</h2></header><div class="text">{{ vorbemerkung | safe }}</div></section>{% endif %}
+{% if vorbemerkung %}<section class="kapitel" id="vorbemerkung"><header class="kapitel-kopf"><h2 class="kapitel-titel">{{ vorbemerkung_titel }}</h2></header><div class="text">{{ vorbemerkung | safe }}</div></section>{% endif %}
 
 {% if ist_chronologie and satz.zeitleiste_stil != 'kapitel' %}
 <section class="zeitleiste zl-{{ satz.zeitleiste_stil }}">
@@ -200,7 +203,7 @@ html.lesemodus .lesefortschritt { display: block; }
   {% endfor %}
 {% endif %}
 
-{% if nachwort %}<section class="kapitel" id="nachwort"><header class="kapitel-kopf"><h2 class="kapitel-titel">Nachwort</h2></header><div class="text">{{ nachwort | safe }}</div></section>{% endif %}
+{% if nachwort %}<section class="kapitel" id="nachwort"><header class="kapitel-kopf"><h2 class="kapitel-titel">{{ nachwort_titel }}</h2></header><div class="text">{{ nachwort | safe }}</div></section>{% endif %}
 </main>
 <footer id="impressum">
   {% include "impressum.html.j2" %}

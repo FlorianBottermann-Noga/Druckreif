@@ -12,6 +12,8 @@ Mehr braucht ein literarischer Text nicht:
     > Zitat                eingerueckter Block (Brief, Motto, Zitat)
     ![Unterschrift](datei.jpg)   Bild aus dem Werk
     Zeilenumbruch          bleibt im Absatz erhalten (Gedicht, Brief)
+    Wort¹                  Fussnotenziffer; der Wortlaut steht unter dem
+                           Zwischentitel „Anmerkungen“ als Absatz „¹ ...“
 
 Alles wird zuerst escaped; HTML im eingefuegten Text erscheint als Text
 und kann den Satz nicht veraendern.
@@ -19,6 +21,7 @@ und kann den Satz nicht veraendern.
 
 from __future__ import annotations
 
+import hashlib
 import re
 from html import escape
 
@@ -31,6 +34,19 @@ _FETTKURSIV = re.compile(r"(?<![\w*])\*\*\*(?=\S)(.+?)(?<=\S)\*\*\*(?![\w*])")
 _FETT = re.compile(r"\*\*(?=\S)(.+?)(?<=\S)\*\*")
 _KURSIV = re.compile(r"(?<![\w*])\*(?=\S)(.+?)(?<=\S)\*(?![\w*])")
 _KURSIV_STRICH = re.compile(r"(?<![\w_])_(?=\S)(.+?)(?<=\S)_(?![\w_])")
+_HOCH = re.compile(r"[⁰¹²³⁴-⁹]+")
+_EINHEIT = re.compile(r"(?<![^\W\d_])[kcdmµn]?m$")
+_NOTENZIFFER = re.compile(r'<span class="hoch">(\d+)</span>')
+_NORMAL = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹", "0123456789")
+
+
+def _hoch(treffer) -> str:
+    """Hochgestellte Ziffern setzt Druckreif selbst: Die Buchschriften haben nur
+    ¹, ² und ³, ab ⁴ kaeme sonst eine fremde Schrift. Flaechenmasse (m²) bleiben."""
+
+    if treffer.group() in ("²", "³") and _EINHEIT.search(treffer.string[:treffer.start()]):
+        return treffer.group()
+    return f'<span class="hoch">{treffer.group().translate(_NORMAL)}</span>'
 
 
 def _inline(text: str) -> str:
@@ -39,7 +55,34 @@ def _inline(text: str) -> str:
     text = _FETT.sub(r"<strong>\1</strong>", text)
     text = _KURSIV.sub(r"<em>\1</em>", text)
     text = _KURSIV_STRICH.sub(r"<em>\1</em>", text)
-    return text
+    return _HOCH.sub(_hoch, text)
+
+
+def _noten_verlinken(teile: list[str], text: str) -> None:
+    """Ziffer im Text und Anmerkung verweisen aufeinander (E-Book, Webseite, PDF)."""
+
+    marke = hashlib.blake2s(text.encode("utf-8"), digest_size=4).hexdigest()
+    noten = {}
+    for i, teil in enumerate(teile):
+        treffer = re.match(r'<p class="anmerkung"><span class="hoch">(\d+)</span>', teil)
+        if treffer:
+            noten.setdefault(treffer.group(1), i)
+    offen = set(noten)
+
+    def verweis(treffer):
+        n = treffer.group(1)
+        if n not in offen:
+            return treffer.group()
+        offen.discard(n)
+        return f'<a class="hoch" id="ziffer-{marke}-{n}" href="#note-{marke}-{n}" role="doc-noteref">{n}</a>'
+
+    for i, teil in enumerate(teile):
+        if not teil.startswith('<p class="anmerkung">'):
+            teile[i] = _NOTENZIFFER.sub(verweis, teil)
+    for n, i in noten.items():
+        if n not in offen:
+            teile[i] = _NOTENZIFFER.sub(
+                f'<a class="hoch" id="note-{marke}-{n}" href="#ziffer-{marke}-{n}" role="doc-backlink">{n}</a>', teile[i], count=1)
 
 
 def bloecke(text: str) -> list[dict]:
@@ -132,15 +175,18 @@ def zu_html(text: str, satz: dict, bildquelle=None, erster_absatz_klasse: str = 
 
     teile: list[str] = []
     nach_bruch = True  # Erster Absatz nach Titel/Szene ohne Einzug
+    in_noten = False   # Absaetze unter „Anmerkungen“ stehen kleiner
     for block in bloecke(text):
         art = block["art"]
         if art == "absatz":
             inhalt = "<br>".join(_inline(z) for z in block["zeilen"])
-            klasse = f' class="{erster_absatz_klasse}"' if nach_bruch else ""
+            klasse = (' class="anmerkung"' if in_noten else
+                      f' class="{erster_absatz_klasse}"' if nach_bruch else "")
             teile.append(f"<p{klasse}>{inhalt}</p>")
             nach_bruch = False
         elif art == "titel":
             stufe = min(4, block["stufe"] + 1)
+            in_noten = block["text"].strip() == "Anmerkungen"
             teile.append(f'<h{stufe} class="zwischentitel">{_inline(block["text"])}</h{stufe}>')
             nach_bruch = True
         elif art == "szene":
@@ -160,6 +206,8 @@ def zu_html(text: str, satz: dict, bildquelle=None, erster_absatz_klasse: str = 
             else:
                 teile.append(f'<p class="fehlt">Bild fehlt: {escape(block["datei"])}</p>')
             nach_bruch = True
+    if any(t.startswith('<p class="anmerkung">') for t in teile):
+        _noten_verlinken(teile, text)
     return veredeln("\n".join(teile), satz)
 
 
