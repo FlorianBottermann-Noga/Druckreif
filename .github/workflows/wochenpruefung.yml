@@ -1,0 +1,84 @@
+name: Wochenprüfung
+
+# Jede Woche, auch wenn niemand etwas aendert: Sind in den Python-Paketen
+# Luecken bekannt geworden, und klappt die Installation von aussen noch?
+# Baut nichts und gibt nichts frei.
+on:
+  schedule:
+    - cron: '17 5 * * 4'
+  push:
+    paths: ['.github/workflows/wochenpruefung.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wochenpruefung-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  luecken:
+    name: Bekannte Lücken in den Python-Paketen
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - name: pip-audit
+        run: |
+          python -m pip install -q pip-audit==2.10.1
+          for liste in requirements-programm.txt requirements-dev.txt; do
+            pip-audit -r "$liste" -f json -o "$RUNNER_TEMP/$liste.json" --progress-spinner off || true
+          done
+          python - "$RUNNER_TEMP"/requirements-*.json <<'PY'
+          import json, sys
+          # Geprueft und fuer Druckreif ohne Folgen. Gilt nur, solange es keine
+          # korrigierte Fassung gibt: Dann gehoert sie in requirements.txt.
+          GEPRUEFT = {"CVE-2026-137940": "Pillow: nur ImageMath, das weder Druckreif noch WeasyPrint nutzt"}
+          offen = set()
+          for datei in sys.argv[1:]:
+              for paket in json.load(open(datei))["dependencies"]:
+                  for l in paket.get("vulns", []):
+                      namen = {l["id"], *l.get("aliases", [])}
+                      grund = next((GEPRUEFT[n] for n in namen if n in GEPRUEFT), None)
+                      if grund and not l["fix_versions"]:
+                          print(f"bekannt, ohne Folgen: {l['id']} ({grund})")
+                      else:
+                          offen.add(f"{paket['name']} {paket['version']}: {l['id']}, behoben in {', '.join(l['fix_versions']) or 'noch keiner Fassung'}")
+          for o in sorted(offen):
+              print(f"::error::{o}")
+          sys.exit(bool(offen))
+          PY
+
+  installation:
+    name: Installation von außen
+    permissions: {}
+    uses: ./.github/workflows/installation.yml
+
+  # Ein Lauf nach Zeitplan hat keinen Zuschauer: Schlägt er fehl, steht es als Issue im Repository
+  # (eines, das offen bleibt, bis es jemand schließt). Einzelheiten stehen nur im Lauf.
+  melden:
+    name: Fehlschlag melden
+    needs: [luecken, installation]
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Issue anlegen oder ergänzen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          LAUF: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          titel='Wochenprüfung fehlgeschlagen'
+          text="Die wöchentliche Prüfung hat etwas gefunden. Einzelheiten: $LAUF"
+          nummer=$(gh issue list --state open --limit 200 --json number,title | jq -r --arg t "$titel" '[.[] | select(.title == $t)][0].number // empty')
+          if [ -n "$nummer" ]; then gh issue comment "$nummer" --body "$text"; else gh issue create --title "$titel" --body "$text"; fi
