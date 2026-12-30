@@ -1,7 +1,7 @@
 name: Wochenprüfung
 
-# Jede Woche, auch wenn niemand etwas aendert: Sind in den Python-Paketen
-# Luecken bekannt geworden, und klappt die Installation von aussen noch?
+# Jede Woche, auch wenn niemand etwas aendert: Sind in den ausgelieferten
+# Python-Paketen Luecken bekannt geworden, und klappt die Installation von aussen noch?
 # Baut nichts und gibt nichts frei.
 on:
   schedule:
@@ -32,10 +32,10 @@ jobs:
       - name: pip-audit
         run: |
           python -m pip install -q pip-audit==2.10.1
-          for liste in requirements-programm.txt requirements-dev.txt; do
-            pip-audit -r "$liste" -f json -o "$RUNNER_TEMP/$liste.json" --progress-spinner off || true
-          done
-          python - "$RUNNER_TEMP"/requirements-*.json <<'PY'
+          # Nur, was ausgeliefert wird. Die Testwerkzeuge (requirements-dev.txt) lesen allein
+          # Druckreifs eigene Ausgaben; ihre Meldungen waeren jede Woche ein Fehlalarm.
+          pip-audit -r requirements-programm.txt -f json -o "$RUNNER_TEMP/funde.json" --progress-spinner off || true
+          python - "$RUNNER_TEMP/funde.json" <<'PY'
           import json, sys
           # Geprueft und fuer Druckreif ohne Folgen. Gilt nur, solange es keine
           # korrigierte Fassung gibt: Dann gehoert sie in requirements.txt.
