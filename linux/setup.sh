@@ -213,7 +213,7 @@ if [ -n "$ziel" ] && { [ -z "$STILL" ] || [ -f "$ziel/Druckreif.desktop" ]; }; t
 fi
 
 if [ -n "$erneuern" ]; then sagen "Druckreif ist erneuert (Bau $BAU)."; else sagen "Druckreif ist installiert (Bau $BAU)."; fi
-sagen 'Frei für nicht kommerzielle Nutzung (PolyForm Noncommercial 1.0.0).'
+sagen 'Druckreif ist Open Source (GPL 3).'
 if [ -n "$STARTEN" ]; then
   if [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] || [ -n "$STILL" ]; then
     sagen 'Druckreif öffnet sich gleich im Browser: http://localhost:8091/'

@@ -100,7 +100,9 @@ python -m pytest -q tests/test_zwilling.py
 
 ## Beiträge
 
-Fehlerberichte helfen am meisten. Vor einem Pull Request bitte erst ein Issue
-öffnen: Druckreif ist für nicht kommerzielle Nutzung frei, und kommerzielle
-Lizenzen vergibt nur der Urheber. Fremder Code kann deshalb nur nach Absprache
-aufgenommen werden.
+Fehlerberichte helfen am meisten. Vor einem größeren Pull Request bitte erst ein
+Issue öffnen. Druckreif steht unter der [GNU General Public License, Version
+3](../LICENSE). Mit einem Beitrag (Code, Text, Daten, Grafik) bestätigst du,
+dass du ihn selbst geschaffen hast oder ihn beitragen darfst, und stellst ihn
+unter dieselbe Lizenz (GPL-3.0-only). Deine eigenen Rechte an deinem Beitrag
+bleiben dir.

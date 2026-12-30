@@ -51,7 +51,7 @@
         if ($lauf.ExitCode -ne 0) { throw "Der Installer hat abgebrochen (Code $($lauf.ExitCode))." }
 
         Write-Host 'Druckreif ist installiert und startet gleich im Browser: http://localhost:8091/' -ForegroundColor Green
-        Write-Host 'Das Symbol liegt auf dem Desktop. Frei nur zur nicht kommerziellen Nutzung (PolyForm Noncommercial 1.0.0).'
+        Write-Host 'Das Symbol liegt auf dem Desktop. Druckreif ist Open Source (GPL 3).'
         $global:LASTEXITCODE = 0
     } catch {
         Write-Host "Druckreif wurde nicht installiert: $($_.Exception.Message)" -ForegroundColor Red

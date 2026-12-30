@@ -1,6 +1,6 @@
 # Lizenzen der Bestandteile anderer
 
-Druckreif selbst steht unter der [PolyForm Noncommercial License 1.0.0](LICENSE).
+Druckreif selbst steht unter der [GNU General Public License, Version 3](LICENSE).
 Diese Lizenz gilt nur für Druckreif. Was andere geschaffen haben, behält seine
 eigene Lizenz.
 

@@ -111,29 +111,27 @@ Rechner, solange du es nicht selbst für das Heimnetz freigibst.
 
 ## Lizenz
 
-Druckreif steht unter der [PolyForm Noncommercial License 1.0.0](LICENSE). Der
-Quelltext ist offen einsehbar, aber nicht zur kommerziellen Nutzung freigegeben.
+© 2026 Florian Bottermann-Noga. **Druckreif ist Open Source** und steht unter
+der [GNU General Public License, Version 3](LICENSE) (GPL-3.0-only).
 
-| Kostenlos erlaubt | Nur mit schriftlicher Erlaubnis |
-|---|---|
-| Privatpersonen, solange kein Geschäft dahintersteht: Hobby, Familie, Lernen | Nutzung in Unternehmen und für gewerbliche oder freiberufliche Arbeit |
-| Behörden und andere öffentliche Einrichtungen | Druckreif oder Teile des Quelltexts verkaufen oder in ein Produkt einbauen |
-| Schulen, Hochschulen und öffentliche Forschung | Druckreif als bezahlten Dienst anbieten oder damit Aufträge erledigen |
-| Gemeinnützige Organisationen | Bücher setzen, die verkauft werden sollen |
+- **Nutzen:** Jeder darf Druckreif kostenlos nutzen, privat wie beruflich, auch
+  in Unternehmen und Behörden.
+- **Ansehen und ändern:** Der Quelltext liegt offen. Du darfst ihn lesen, ändern
+  und weiterverwenden.
+- **Weitergeben:** Du darfst Druckreif weitergeben, auch verändert und auch
+  gegen Geld. Dann gehören die GPL 3 und der Quelltext dazu, und Änderungen
+  müssen erkennbar sein.
 
-Ändern und weitergeben darfst du Druckreif zu den erlaubten Zwecken, wenn der
-Lizenztext und der Urheberhinweis dabeibleiben. Die Tabelle fasst nur zusammen;
-verbindlich ist der [Lizenztext](LICENSE).
-
-**Kommerzielle Nutzung: bitte vorher fragen.** Florian Bottermann-Noga steht einer
-kommerziellen Nutzung grundsätzlich offen gegenüber, möchte aber vorher ausdrücklich
-kontaktiert und um Einwilligung gebeten werden: per E-Mail an [mail@bottermann-noga.com](mailto:mail@bottermann-noga.com)
-oder öffentlich als [Issue](https://github.com/FlorianBottermann-Noga/Druckreif/issues/new?template=kommerzielle-nutzung.md).
-Beschreibe kurz, was du vorhast. Dieser Hinweis ist noch keine Erlaubnis: Ohne
-ausdrückliche schriftliche Zusage ist kommerzielle Nutzung nicht erlaubt.
+Das gilt auch für alle früheren Versionen in diesem Repository, selbst wenn dort
+noch die PolyForm Noncommercial License steht. Diese Zusammenfassung ist keine
+Lizenz: Verbindlich ist der englische Text in [LICENSE](LICENSE). Der
+[Haftungsausschluss](#haftungsausschluss) ergänzt ihn (Abschnitt 7 a der GPL).
 
 Schriften, Trennmuster und mitgelieferte Bibliotheken haben eigene Lizenzen:
-[LIZENZEN-DRITTER.md](LIZENZEN-DRITTER.md).
+[LIZENZEN-DRITTER.md](LIZENZEN-DRITTER.md). Die Bücher, die du mit Druckreif
+setzt, gehören dir. Als zusätzliche Erlaubnis nach Abschnitt 7 der GPL darfst du
+alle erzeugten Dateien ohne Bedingungen verwenden, weitergeben und verkaufen,
+auch die Lese-Webseite samt ihrer Gestaltung.
 
 ## Privates Projekt
 
@@ -184,13 +182,14 @@ It recognises the title, chapters, images and footnotes automatically. It runs
 locally on Windows and Linux, without cloud, account or AI. The interface and
 the manual are in German, and the typography follows German conventions.
 
-Install it with the commands [above](#installieren). Druckreif is source-available
-under the [PolyForm Noncommercial License 1.0.0](LICENSE): free for private,
-educational, charitable and government use. Commercial use, including selling
-the software, parts of its code or books made with it, requires prior written
-permission. The author is open to commercial use in principle, but asks to be
-contacted expressly beforehand and asked for consent: mail@bottermann-noga.com
-([contact details](#kontakt)).
+Install it with the commands [above](#installieren). Druckreif is open source
+under the [GNU General Public License, version 3](LICENSE) (GPL-3.0-only):
+anyone may use, study, change and share it, commercially too. Whoever passes it
+on, changed or not, has to do so under the GPL 3 and with the source code. This
+also applies to all earlier versions in this repository. The books you make with
+it are yours. As an additional permission under section 7 of the GPL, you may
+use, share and sell all generated files without conditions, including the
+reading web page and its design.
 
 ### Private project
 

@@ -468,7 +468,7 @@ jobs:
             printf '**Linux** – im Terminal:\n\n```sh\nwget -qO- %s/installieren.sh | sh\n```\n\n' "$roh"
             printf 'Ohne Befehl: `Druckreif-Setup.exe` laden und starten (Windows) oder `sh Druckreif-Setup.run` (Linux).\n\n'
             printf 'Geprüfter Stand %s: Installation unter Windows und fünf Linux-Systemen erprobt, der Satz ist überall Seite für Seite gleich. ' "$GITHUB_SHA"
-            printf 'Frei für nicht kommerzielle Nutzung ([Lizenz](https://github.com/%s/blob/main/LICENSE)).\n' "$GH_REPO"
+            printf 'Open Source unter der GPL 3 ([Lizenz](https://github.com/%s/blob/main/LICENSE)).\n' "$GH_REPO"
           } > notiz.md
           if gh release view entwicklung >/dev/null 2>&1; then
             # Freigabe nie loeschen: wer gerade nachsieht, findet immer eine.
